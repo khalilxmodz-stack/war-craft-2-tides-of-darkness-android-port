@@ -15,5 +15,5 @@ jobs:
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build --parallel
-      - name: Map test
-        run: c++ -std=c++20 -Isrc tests/map_test.cpp src/engine/Map.cpp -o build/map_test && ./build/map_test
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure
