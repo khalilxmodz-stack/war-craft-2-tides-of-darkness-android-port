@@ -63,12 +63,12 @@ bool StrategicAI::issueMove(UnitSystem&u,int id,int x,int y,const Map&m){
 bool StrategicAI::issueAttack(UnitSystem&u,int id,int target,Map&m){
  auto&all=u.mutableUnits();std::vector<bool>old;for(auto&v:all){old.push_back(v.selected);v.selected=false;}Unit*s=byId(u,id);if(!s){for(std::size_t i=0;i<all.size();++i)all[i].selected=old[i];return false;}s->selected=true;bool ok=u.orderAttack(target,m);for(std::size_t i=0;i<all.size();++i)all[i].selected=old[i];return ok;
 }
-bool StrategicAI::issueBuildingAttack(UnitSystem&u,int id,int buildingId,int x,int y,const Map&m,BuildingSystem&b){
+bool StrategicAI::issueBuildingAttack(UnitSystem&u,int id,int buildingId,int x,int y,const Map&m,BuildingSystem&b,int flank){
  Unit*s=byId(u,id);if(!s)return false;
  // Assign units to different cardinal approach lanes so the force surrounds structures.
  static constexpr int dirs[4][2]={{0,-1},{1,0},{0,1},{-1,0}};
  int bx=-1,by=-1,best=std::numeric_limits<int>::max();
- for(int offset=0;offset<4;++offset){int side=(offset+(id%4))%4;int tx=x+dirs[side][0],ty=y+dirs[side][1];
+ for(int offset=0;offset<4;++offset){int side=(offset+(flank%4))%4;int tx=x+dirs[side][0],ty=y+dirs[side][1];
   if(tx<0||ty<0||tx>=m.width()||ty>=m.height()||!m.isWalkable(tx,ty))continue;
   bool occupied=false;for(const auto&other:u.units())if(other.hp>0&&other.id!=id&&other.x==tx&&other.y==ty){occupied=true;break;}if(occupied)continue;
   int terrainPenalty=m.at(tx,ty).type==TileType::Forest?-2:0;
@@ -252,7 +252,7 @@ void StrategicAI::manageArmy(Map&m,UnitSystem&u,BuildingSystem&b){
   if(planTargetBuilding_){
    if(unit.task==WorkerTask::AttackBuilding&&unit.attackTargetId==planTargetId_)return true;
    unit.task=WorkerTask::Idle;unit.attackTargetId=-1;unit.path.clear();unit.moving=false;
-   return issueBuildingAttack(u,unit.id,planTargetId_,planTargetX_,planTargetY_,m,b);
+   return issueBuildingAttack(u,unit.id,planTargetId_,planTargetX_,planTargetY_,m,b,squadSlot);
   }
   if(unit.task==WorkerTask::Attack&&unit.attackTargetId==planTargetId_)return true;
   unit.task=WorkerTask::Idle;unit.attackTargetId=-1;unit.path.clear();unit.moving=false;
@@ -367,7 +367,7 @@ void StrategicAI::manageArmy(Map&m,UnitSystem&u,BuildingSystem&b){
  if(planStage_==AttackPlanStage::Exploit){
   if(tick_-planStageTick_>=64||army<2){setStage(AttackPlanStage::Regroup);return;}
   if(!targetAlive())selectObjective(true);
-  for(auto*s:soldiers())if(s->task!=WorkerTask::Retreat)issueObjective(*s);
+  {int slot=0;for(auto*s:soldiers()){if(s->task!=WorkerTask::Retreat)issueObjective(*s,slot);++slot;}}
   return;
  }
  if(planStage_==AttackPlanStage::Regroup){
