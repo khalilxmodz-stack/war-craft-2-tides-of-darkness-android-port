@@ -1,26 +1,27 @@
 #include "engine/StrategicAI.h"
 #include <cassert>
 int main(){
- wc2::Map map(40,30);
- for(int y=0;y<map.height();++y)for(int x=0;x<map.width();++x)map.set(x,y,wc2::TileType::Grass);
- map.set(25,15,wc2::TileType::Gold);
- map.set(24,15,wc2::TileType::Forest);
+ wc2::Map map(40,30);for(int y=0;y<map.height();++y)for(int x=0;x<map.width();++x)map.set(x,y,wc2::TileType::Grass);
+ map.set(25,15,wc2::TileType::Gold);map.set(24,15,wc2::TileType::Forest);
  wc2::UnitSystem units;wc2::ResourceSystem resources;wc2::Economy playerEconomy,aiEconomy;wc2::BuildingSystem buildings;wc2::StrategicAI ai;
- ai.update(map,units,resources,aiEconomy,buildings);
- bool hasWorker=false,hasTownHall=false;
+ ai.update(map,units,resources,aiEconomy,buildings);bool hasWorker=false,hasTownHall=false;
  for(const auto&u:units.units())if(u.team==1&&u.role==wc2::UnitRole::Worker)hasWorker=true;
  for(const auto&b:buildings.buildings())if(b.team==1&&b.type==wc2::BuildingType::TownHall)hasTownHall=true;
- assert(hasWorker&&hasTownHall);
- for(int i=0;i<220;++i){
-  ai.update(map,units,resources,aiEconomy,buildings);
-  units.update(map,resources,playerEconomy,aiEconomy);
-  buildings.updateConstruction(units.mutableUnits(),map);
-  buildings.updateProduction(units.mutableUnits(),map);
- }
- int enemySoldiers=0,enemyWorkers=0;
- for(const auto&u:units.units())if(u.hp>0&&u.team==1){if(u.role==wc2::UnitRole::Soldier)++enemySoldiers;else ++enemyWorkers;}
- assert(enemyWorkers>=1);
- assert(enemySoldiers>=1);
- assert(buildings.buildings().size()>=1);
- assert(playerEconomy.stock().gold==500&&playerEconomy.stock().wood==300);
+ assert(hasWorker&&hasTownHall);assert(ai.exploredTiles()>0);
+ units.mutableUnits()[1].x=17;units.mutableUnits()[1].y=10;ai.update(map,units,resources,aiEconomy,buildings);assert(ai.knownEnemyContacts()>0);
+ for(int i=0;i<520;++i){ai.update(map,units,resources,aiEconomy,buildings);units.update(map,resources,playerEconomy,aiEconomy);buildings.updateConstruction(units.mutableUnits(),map);buildings.updateProduction(units.mutableUnits(),map);buildings.updateCombat(units.mutableUnits(),map);}
+ int enemySoldiers=0,enemyWorkers=0;for(const auto&u:units.units())if(u.hp>0&&u.team==1){if(u.role==wc2::UnitRole::Soldier)++enemySoldiers;else ++enemyWorkers;}
+ assert(enemyWorkers>=1&&enemySoldiers>=1);assert(buildings.buildings().size()>=1);assert(playerEconomy.stock().gold==500&&playerEconomy.stock().wood==300);
+ wc2::Map arena(20,20);for(int y=0;y<20;++y)for(int x=0;x<20;++x)arena.set(x,y,wc2::TileType::Grass);
+ wc2::Economy defenseEconomy;wc2::BuildingSystem defense;wc2::UnitSystem actors;
+ assert(defense.place(10,10,wc2::BuildingType::GuardTower,arena,defenseEconomy));defense.mutableBuildings().back().team=0;defense.mutableBuildings().back().constructionProgress=100;
+ actors.mutableUnits()[3].x=13;actors.mutableUnits()[3].y=10;int before=actors.mutableUnits()[3].hp;
+ for(int i=0;i<20;++i)defense.updateCombat(actors.mutableUnits(),arena);assert(actors.mutableUnits()[3].hp<before);
+ wc2::Economy techEconomy;wc2::BuildingSystem tech;wc2::Map techMap(20,20);for(int y=0;y<20;++y)for(int x=0;x<20;++x)techMap.set(x,y,wc2::TileType::Grass);
+ assert(tech.place(8,8,wc2::BuildingType::TechCenter,techMap,techEconomy));tech.mutableBuildings().back().team=0;tech.mutableBuildings().back().constructionProgress=100;
+ techEconomy.add(0,200);int oldAttack=actors.mutableUnits()[1].attack;assert(tech.researchUpgrade(0,actors.mutableUnits(),techEconomy));assert(tech.techLevel(0)==2);assert(actors.mutableUnits()[1].attack==oldAttack+2);
+ wc2::Economy targetEconomy;wc2::BuildingSystem targets;wc2::Map targetMap(20,20);for(int y=0;y<20;++y)for(int x=0;x<20;++x)targetMap.set(x,y,wc2::TileType::Grass);
+ assert(targets.place(10,10,wc2::BuildingType::Barracks,targetMap,targetEconomy));auto&enemyBase=targets.mutableBuildings().back();enemyBase.team=1;enemyBase.constructionProgress=100;
+ auto&attacker=actors.mutableUnits()[1];attacker.x=9;attacker.y=10;attacker.team=0;attacker.task=wc2::WorkerTask::AttackBuilding;attacker.attackTargetId=enemyBase.id;attacker.cooldown=0;int baseHp=enemyBase.hp;
+ for(int i=0;i<4;++i){attacker.cooldown=0;targets.updateCombat(actors.mutableUnits(),targetMap);}assert(enemyBase.hp<baseHp);
 }

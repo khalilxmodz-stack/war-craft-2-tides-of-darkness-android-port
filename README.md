@@ -9,9 +9,9 @@ An open-source, experimental native C++ port project focused on bringing RTS gam
 - Basic combat units, health, attack damage, and attack range.
 - Persistent attack orders: soldiers pursue assigned enemies, re-route when their position changes or movement is obstructed, and stop when the target is defeated.
 - Basic idle soldier threat acquisition on both factions, with enemy soldiers automatically engaging nearby opposing units.
-- Deterministic strategic AI scheduler with a computer-controlled worker, autonomous resource gathering, Town Hall bootstrap, worker recruitment, farm/barracks construction, soldier production, base defense, and attack-wave orders.
+- Adaptive strategic RTS AI with worker allocation by gold/wood demand, autonomous scouting and persistent explored-map intelligence, enemy unit/building contact memory, base expansion, guard towers, perimeter walls, technology research, unit upgrades, threat-responsive defense, and coordinated assault waves with structure targeting.
 - Faction ownership on buildings; construction workers and produced units inherit the owning building's team.
-- Strategic AI regression test included in CTest.
+- Strategic AI regression tests for scouting intel, enemy contacts, tower combat, structure damage, technology upgrades, and faction economy isolation.
 - Town Hall worker production queue (75 gold per worker).
 - Barracks soldier production queue (100 gold / 50 wood per soldier).
 - Building placement costs, construction progress, and worker assignment.
@@ -31,12 +31,12 @@ CI configures, builds, and runs project tests. The repository remains an evolvin
 
 ## Current limitations / roadmap
 - Strategic AI is an initial playable layer, not feature-complete: resource depletion is tile-based, and building choices/army composition are fixed heuristics rather than a technology-aware planner. Each faction now has an independent resource stockpile.
-- Defensive structures, scouting, fog-of-war intelligence, threat scoring, multi-worker task allocation, independent faction economies, and adaptive difficulty remain future work.
+- Remaining AI work is deeper tactical pathfinding, ranged units, siege units, richer terrain-aware formations, and a full player-facing fog-of-war rendering layer.
 - Building production queues are basic and do not yet provide queue UI, cancellation, or multiple unit types per structure.
 - More complete combat rules, ranged attack behavior, damage timing, and animation integration.
-- More robust pathfinding and formation movement.
+- More robust pathfinding, terrain-aware formations, and multi-unit collision resolution.
 - RTS command UI and touch gesture refinement.
-- Independent faction economies, richer strategic planning, scouting, technology progression, and tactical formations.
+- More advanced technology trees, distinct unit classes, siege logic, and scenario-specific AI personalities.
 - Audio, assets, campaign/mission content and compatibility validation.
 - Android packaging, performance profiling and device testing.
 

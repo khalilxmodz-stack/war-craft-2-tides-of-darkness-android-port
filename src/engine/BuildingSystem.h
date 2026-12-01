@@ -4,8 +4,8 @@
 #include "engine/Unit.h"
 #include <vector>
 namespace wc2 {
-enum class BuildingType { TownHall, Barracks, Farm };
-struct Building { int id,x,y; BuildingType type; int hp,maxHp; int constructionProgress{100}; int queueCount{}; int productionProgress{}; int team{0}; };
+enum class BuildingType { TownHall, Barracks, Farm, GuardTower, Wall, TechCenter };
+struct Building { int id,x,y; BuildingType type; int hp,maxHp; int constructionProgress{100}; int queueCount{}; int productionProgress{}; int team{0}; int cooldown{}; };
 class BuildingSystem {
 public:
  bool place(int x,int y,BuildingType type,Map&m,Economy&e);
@@ -13,8 +13,13 @@ public:
  bool updateProduction(std::vector<Unit>&units,Map&map);
  bool updateConstruction(std::vector<Unit>&units,Map&map);
  bool assignBuilder(int buildingId,std::vector<Unit>&units,const Map&map);
- const std::vector<Building>&buildings()const noexcept{return buildings_;} std::vector<Building>&mutableBuildings()noexcept{return buildings_;}
+ bool updateCombat(std::vector<Unit>&units,Map&map);
+ bool researchUpgrade(int team,std::vector<Unit>&units,Economy&e);
+ int techLevel(int team)const noexcept;
+ bool damage(int buildingId,int amount);
+ const std::vector<Building>&buildings()const noexcept{return buildings_;}
+ std::vector<Building>&mutableBuildings()noexcept{return buildings_;}
  bool occupied(int x,int y)const;
-private: std::vector<Building> buildings_; int nextId_{1};
+private:std::vector<Building>buildings_;int nextId_{1};int techLevels_[2]{1,1};
 };
 }

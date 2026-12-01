@@ -2,22 +2,31 @@
 #include "engine/BuildingSystem.h"
 #include "engine/UnitSystem.h"
 #include "engine/ResourceSystem.h"
+#include <vector>
 namespace wc2 {
-// Deterministic, tick-based computer player. It deliberately reuses the same
-// economy, pathfinding, gathering, construction and production rules as humans.
+enum class AIStrategy { Economy, Fortify, Defend, PrepareAttack, Assault, Recover };
 class StrategicAI {
 public:
- void update(Map& map, UnitSystem& units, ResourceSystem& resources,
-             Economy& economy, BuildingSystem& buildings);
+ void update(Map&map,UnitSystem&units,ResourceSystem&resources,Economy&economy,BuildingSystem&buildings);
+ int exploredTiles()const noexcept;
+ int knownEnemyContacts()const noexcept;
+ AIStrategy strategy()const noexcept{return strategy_;}
+ int waveNumber()const noexcept{return waveNumber_;}
 private:
- unsigned tick_{};
- bool initialized_{};
- int baseX_{18}, baseY_{10};
- void bootstrap(Map&, UnitSystem&, Economy&, BuildingSystem&);
- void manageEconomy(Map&, UnitSystem&, ResourceSystem&, Economy&);
- void manageBase(Map&, UnitSystem&, Economy&, BuildingSystem&);
- void manageArmy(Map&, UnitSystem&, BuildingSystem&);
- bool issueGather(UnitSystem&, int unitId, int x, int y, Map&, ResourceSystem&, Economy&);
- bool issueAttack(UnitSystem&, int unitId, int targetId, Map&);
+ struct Contact{int id,x,y,lastSeen;bool building;};
+ unsigned tick_{};bool initialized_{};int baseX_{18},baseY_{10};int playerPower_{},aiPower_{};
+ int waveNumber_{};int lastResearchTick_{};int lastWaveTick_{};int scoutCursor_{};
+ AIStrategy strategy_{AIStrategy::Economy};
+ std::vector<unsigned char> explored_,visible_;std::vector<Contact> contacts_;
+ void bootstrap(Map&,UnitSystem&,Economy&,BuildingSystem&);
+ void updateIntel(const Map&,const UnitSystem&,const BuildingSystem&);
+ void manageEconomy(Map&,UnitSystem&,ResourceSystem&,Economy&);
+ void manageBase(Map&,UnitSystem&,Economy&,BuildingSystem&);
+ void manageArmy(Map&,UnitSystem&,BuildingSystem&);
+ void adaptStrategy(const UnitSystem&,const BuildingSystem&,const Economy&);
+ bool issueGather(UnitSystem&,int,int,int,Map&,ResourceSystem&,Economy&);
+ bool issueMove(UnitSystem&,int,int,int,const Map&);
+ bool issueAttack(UnitSystem&,int,int,Map&);
+ bool issueBuildingAttack(UnitSystem&,int,int,int,const Map&,BuildingSystem&);
 };
 }
