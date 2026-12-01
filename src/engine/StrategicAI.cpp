@@ -23,10 +23,10 @@ void StrategicAI::bootstrap(Map&m,UnitSystem&u,Economy&e,BuildingSystem&b){
  initialized_=true;
 }
 bool StrategicAI::issueGather(UnitSystem&u,int id,int x,int y,Map&m,ResourceSystem&r,Economy&e){
- for(auto&v:u.mutableUnits())v.selected=false;Unit*w=byId(u,id);if(!w||w->role!=UnitRole::Worker)return false;w->selected=true;bool ok=u.orderGather(x,y,m,r,e);w->selected=false;return ok;
+ auto& all=u.mutableUnits();std::vector<bool> previous;previous.reserve(all.size());for(auto&v:all){previous.push_back(v.selected);v.selected=false;}Unit*w=byId(u,id);if(!w||w->role!=UnitRole::Worker){for(std::size_t i=0;i<all.size();++i)all[i].selected=previous[i];return false;}w->selected=true;bool ok=u.orderGather(x,y,m,r,e);for(std::size_t i=0;i<all.size();++i)all[i].selected=previous[i];return ok;
 }
 bool StrategicAI::issueAttack(UnitSystem&u,int id,int target,Map&m){
- for(auto&v:u.mutableUnits())v.selected=false;Unit*s=byId(u,id);if(!s||s->role!=UnitRole::Soldier)return false;s->selected=true;bool ok=u.orderAttack(target,m);s->selected=false;return ok;
+ auto& all=u.mutableUnits();std::vector<bool> previous;previous.reserve(all.size());for(auto&v:all){previous.push_back(v.selected);v.selected=false;}Unit*s=byId(u,id);if(!s||s->role!=UnitRole::Soldier){for(std::size_t i=0;i<all.size();++i)all[i].selected=previous[i];return false;}s->selected=true;bool ok=u.orderAttack(target,m);for(std::size_t i=0;i<all.size();++i)all[i].selected=previous[i];return ok;
 }
 void StrategicAI::manageEconomy(Map&m,UnitSystem&u,ResourceSystem&r,Economy&e){
  for(auto&w:u.mutableUnits())if(w.hp>0&&w.team==1&&w.role==UnitRole::Worker&&w.task==WorkerTask::Idle&&!w.moving){
