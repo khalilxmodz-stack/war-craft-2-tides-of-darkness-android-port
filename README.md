@@ -26,7 +26,7 @@ An open-source, experimental native C++ port project focused on bringing RTS gam
 - Drag-box selection works with mouse and touch; four saved army groups (G1-G4) and line/column/wedge formation movement; group movement spreads units across distinct reachable tiles, group attack orders target enemy units, and two-finger gestures pan and zoom the battlefield.
 - Context commands send selected Workers to gather from resource tiles while selected combat units move to the same area; attack-move mode lets a group advance and acquire nearby threats.
 - Building placement costs, multi-worker construction speed, worker assignment cleanup, and destroyed-building tile release.
-- CMake build and automated unit tests.
+- Tile-based player Fog of War with hidden/explored/currently-visible states, scout/building vision radii, and rock-blocked visibility rays; hidden enemy units/buildings are not rendered.\n- AI doctrine priority corrected so tactical defense, recovery, fortification, preparation and assault choices are not overwritten by a fallback economy state.\n- Fog of War visibility regression tests cover reveal radius, explored memory, and rock occlusion.\n- CMake build and automated unit tests.
 
 ## Build (desktop CI)
 ```bash
