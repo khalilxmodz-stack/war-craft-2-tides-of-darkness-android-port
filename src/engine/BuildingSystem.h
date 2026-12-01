@@ -4,13 +4,16 @@
 #include "engine/Unit.h"
 #include <vector>
 #include <deque>
+#include <cstddef>
 namespace wc2 {
 enum class BuildingType { TownHall, Barracks, Farm, GuardTower, Wall, TechCenter };
-struct Building { int id,x,y; BuildingType type; int hp,maxHp; int constructionProgress{100}; int queueCount{}; int productionProgress{}; int team{0}; int cooldown{}; std::deque<UnitRole> productionQueue; };
+struct Building { int id,x,y; BuildingType type; int hp,maxHp; int constructionProgress{100}; int queueCount{}; int productionProgress{}; int team{0}; int cooldown{}; std::deque<UnitRole> productionQueue; bool destroyedTileCleared{}; };
 class BuildingSystem {
 public:
  bool place(int x,int y,BuildingType type,Map&m,Economy&e);
  bool trainUnit(int buildingId,UnitRole role,Economy&e);
+ bool cancelTraining(int buildingId,std::size_t queueIndex,Economy&e,int refundPercent=50);
+ int productionProgressPercent(int buildingId)const noexcept;
  bool updateProduction(std::vector<Unit>&units,Map&map);
  bool updateConstruction(std::vector<Unit>&units,Map&map);
  bool assignBuilder(int buildingId,std::vector<Unit>&units,const Map&map);
