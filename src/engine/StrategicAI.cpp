@@ -39,10 +39,12 @@ void StrategicAI::manageBase(Map&m,UnitSystem&u,Economy&e,BuildingSystem&b){
  auto place=[&](BuildingType type,int gc,int wc){if(e.stock().gold<gc||e.stock().wood<wc)return;for(int radius=1;radius<7;++radius)for(int dx=-radius;dx<=radius;++dx)for(int dy=-radius;dy<=radius;++dy){if(std::abs(dx)!=radius&&std::abs(dy)!=radius)continue;int x=baseX_+dx,y=baseY_+dy;if(x<0||y<0||x>=m.width()||y>=m.height()||!m.isWalkable(x,y)||b.occupied(x,y))continue;if(b.place(x,y,type,m,e)){int id=b.buildings().back().id;b.mutableBuildings().back().team=1;b.assignBuilder(id,u.mutableUnits(),m);return;}}};
  bool hallReady=false;for(const auto&v:b.buildings())if(v.team==1&&v.type==BuildingType::TownHall&&v.constructionProgress>=100)hallReady=true;
  if(!hallReady)return;
- if(workers<4)for(const auto&v:b.buildings())if(v.team==1&&v.type==BuildingType::TownHall&&v.constructionProgress>=100)b.trainUnit(v.id,UnitRole::Worker,e);
+ int queuedWorkers=0,queuedSoldiers=0;
+ for(const auto&v:b.buildings())if(v.team==1){if(v.type==BuildingType::TownHall)queuedWorkers+=v.queueCount;if(v.type==BuildingType::Barracks)queuedSoldiers+=v.queueCount;}
+ if(workers+queuedWorkers<4)for(const auto&v:b.buildings())if(v.team==1&&v.type==BuildingType::TownHall&&v.constructionProgress>=100){b.trainUnit(v.id,UnitRole::Worker,e);break;}
  if(workers>=2&&buildingCount(b,1,BuildingType::Farm)==0)place(BuildingType::Farm,80,60);
  if(buildingCount(b,1,BuildingType::Barracks)==0&&workers>=2)place(BuildingType::Barracks,150,120);
- if(soldiers<6)for(const auto&v:b.buildings())if(v.team==1&&v.type==BuildingType::Barracks&&v.constructionProgress>=100)b.trainUnit(v.id,UnitRole::Soldier,e);
+ if(soldiers+queuedSoldiers<6)for(const auto&v:b.buildings())if(v.team==1&&v.type==BuildingType::Barracks&&v.constructionProgress>=100){b.trainUnit(v.id,UnitRole::Soldier,e);break;}
 }
 void StrategicAI::manageArmy(Map&m,UnitSystem&u,BuildingSystem&b){
  int bx=baseX_,by=baseY_;for(const auto&v:b.buildings())if(v.team==1&&v.type==BuildingType::TownHall){bx=v.x;by=v.y;break;}
