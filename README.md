@@ -10,6 +10,7 @@ An open-source, experimental native C++ port project focused on bringing RTS gam
 - Persistent attack orders: soldiers pursue assigned enemies, re-route when their position changes or movement is obstructed, and stop when the target is defeated.
 - Basic idle soldier threat acquisition on both factions, with enemy soldiers automatically engaging nearby opposing units.
 - Tactical commander AI with worker danger detection and evacuation, two-unit escort response, low-health soldier withdrawal, safe-base recovery, and threat-aware target valuation for Town Halls, Barracks, Tech Centers, Farms and Guard Towers.
+- Multi-stage commander plans with reconnaissance, force muster, probing attacks, main assaults, exploitation, regrouping, strategic withdrawal, and re-planning after casualties or changing power balance.
 - Adaptive strategic RTS AI with worker allocation by gold/wood demand, autonomous scouting and persistent explored-map intelligence, enemy unit/building contact memory, base expansion, guard towers, perimeter walls, technology research, unit upgrades, threat-responsive defense, and coordinated assault waves with structure targeting.
 - Faction ownership on buildings; construction workers and produced units inherit the owning building's team.
 - Strategic AI regression tests for scouting intel, enemy contacts, tower combat, structure damage, technology upgrades, and faction economy isolation.
@@ -31,7 +32,7 @@ ctest --test-dir build --output-on-failure
 CI configures, builds, and runs project tests. The repository remains an evolving port/prototype; it is not yet a complete recreation of Warcraft II.
 
 ## Current limitations / roadmap
-- Strategic AI is an initial playable layer, not feature-complete: resource depletion is tile-based, and building choices/army composition are fixed heuristics rather than a technology-aware planner. Each faction now has an independent resource stockpile.
+- Strategic AI is an initial playable layer, not feature-complete: commander plans use deterministic heuristic scoring and phase timers; advanced terrain-aware threat maps, squad-level formation movement, and deeper opponent behavior modelling remain future work.  resource depletion is tile-based, and building choices/army composition are fixed heuristics rather than a technology-aware planner. Each faction now has an independent resource stockpile.
 - Remaining AI work includes terrain-aware tactical pathfinding, ranged and siege unit classes, true multi-rank formations, and a full player-facing fog-of-war rendering layer. Current tactical recovery is a lightweight prototype rule, not a full medical/healing system.
 - Building production queues are basic and do not yet provide queue UI, cancellation, or multiple unit types per structure.
 - More complete combat rules, ranged attack behavior, damage timing, and animation integration.

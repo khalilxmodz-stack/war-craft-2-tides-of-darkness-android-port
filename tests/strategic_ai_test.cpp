@@ -41,4 +41,21 @@ int main(){
  for(int i=0;i<8;++i)tacticalAI.update(tacticalMap,tacticalUnits,tacticalResources,tacticalEnemy,tacticalBuildings);
  assert(wounded->task==wc2::WorkerTask::Retreat||wounded->moving);
 
+
+ // Multi-phase command plan: recon -> muster -> probe -> assault/exploit -> regroup.
+ wc2::Map commandMap(48,36);for(int y=0;y<commandMap.height();++y)for(int x=0;x<commandMap.width();++x)commandMap.set(x,y,wc2::TileType::Grass);
+ wc2::UnitSystem commandUnits;wc2::ResourceSystem commandResources;wc2::Economy commandEconomy;wc2::BuildingSystem commandBuildings;wc2::StrategicAI commander;
+ for(int i=0;i<5;++i){wc2::Unit extra{};extra.id=20+i;extra.team=1;extra.role=wc2::UnitRole::Soldier;extra.hp=extra.maxHp=80;extra.attack=12;extra.x=8+i%2;extra.y=9+i/2;commandUnits.mutableUnits().push_back(extra);}
+ auto&farEnemy=commandUnits.mutableUnits()[3];farEnemy.x=43;farEnemy.y=32;
+ commander.update(commandMap,commandUnits,commandResources,commandEconomy,commandBuildings);
+ for(int i=0;i<400;++i){
+  commander.update(commandMap,commandUnits,commandResources,commandEconomy,commandBuildings);
+  commandUnits.update(commandMap,commandResources,commandEconomy,commandEconomy);
+  commandBuildings.updateConstruction(commandUnits.mutableUnits(),commandMap);
+  commandBuildings.updateProduction(commandUnits.mutableUnits(),commandMap);
+  commandBuildings.updateCombat(commandUnits.mutableUnits(),commandMap);
+ }
+ assert(commander.waveNumber()>0);
+ assert(commander.planStage()!=wc2::AttackPlanStage::Idle||commander.completedPlans()>0||commander.planRevisions()>0);
+
 }
