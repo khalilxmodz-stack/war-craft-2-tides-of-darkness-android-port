@@ -80,7 +80,23 @@ bool BuildingSystem::updateCombat(std::vector<Unit>&units,Map&map){
   auto&p=projectiles_[i];float dx=p.targetX-p.x,dy=p.targetY-p.y;
   float distance=std::sqrt(dx*dx+dy*dy);float nx=p.x,ny=p.y;
   if(distance>0.0001f){float step=std::min(p.speed,distance);nx+=dx/distance*step;ny+=dy/distance*step;}
-  if(!projectileSegmentClear(map,p.x,p.y,nx,ny)){projectiles_.erase(projectiles_.begin()+static_cast<std::ptrdiff_t>(i));continue;}
+  const float oldX=p.x,oldY=p.y;
+  if(!projectileSegmentClear(map,oldX,oldY,nx,ny)){projectiles_.erase(projectiles_.begin()+static_cast<std::ptrdiff_t>(i));continue;}
+  // Siege shots are physical: units entering the flight lane can intercept them.
+  if(p.targetsBuilding){
+   const float sx=nx-oldX,sy=ny-oldY,lengthSq=sx*sx+sy*sy;
+   Unit*impact=nullptr;float impactT=2.0f;
+   for(auto&victim:units)if(victim.hp>0&&victim.id!=p.sourceId){
+    const float vx=float(victim.x)-oldX,vy=float(victim.y)-oldY;
+    const float t=lengthSq>0.000001f?std::clamp((vx*sx+vy*sy)/lengthSq,0.0f,1.0f):0.0f;
+    const float ex=oldX+t*sx-float(victim.x),ey=oldY+t*sy-float(victim.y);
+    if(ex*ex+ey*ey<=0.30f*0.30f&&t<impactT){impact=&victim;impactT=t;}
+   }
+   if(impact){
+    if(impact->team!=p.team){impact->hp=std::max(0,impact->hp-p.damage);changed=true;}
+    projectiles_.erase(projectiles_.begin()+static_cast<std::ptrdiff_t>(i));continue;
+   }
+  }
   p.x=nx;p.y=ny;
   if(distance<=p.speed+0.0001f){
    if(p.targetsBuilding){

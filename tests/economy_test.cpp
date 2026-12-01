@@ -37,6 +37,19 @@ int main(){
  // Siege weapons can bombard structures from range and deal dedicated bonus damage.
  auto&targetBuilding=specialistBuildings.mutableBuildings().front();targetBuilding.team=1;int structureHp=targetBuilding.hp;
  wc2::Unit siegeAttacker{};siegeAttacker.id=99;siegeAttacker.team=0;siegeAttacker.role=wc2::UnitRole::Siege;siegeAttacker.x=8;siegeAttacker.y=13;siegeAttacker.range=5;siegeAttacker.attack=34;siegeAttacker.task=wc2::WorkerTask::AttackBuilding;siegeAttacker.attackTargetId=targetBuilding.id;
- std::vector<wc2::Unit> siegeGroup{siegeAttacker};for(int i=0;i<40;++i){specialistBuildings.updateCombat(siegeGroup,specialistMap);if(siegeGroup[0].cooldown>0)--siegeGroup[0].cooldown;}assert(targetBuilding.hp<=structureHp-72);
+ std::vector<wc2::Unit> siegeGroup{siegeAttacker};
+ // A rock wall blocks siege line-of-fire before a projectile is created.
+ specialistMap.set(8,10,wc2::TileType::Rock);
+ assert(!specialistBuildings.updateCombat(siegeGroup,specialistMap));
+ assert(specialistBuildings.projectiles().empty()&&targetBuilding.hp==structureHp);
+ specialistMap.set(8,10,wc2::TileType::Grass);
+ // A unit that steps into a launched siege shot physically intercepts it.
+ wc2::Unit interceptor{};interceptor.id=100;interceptor.team=1;interceptor.role=wc2::UnitRole::Worker;interceptor.x=7;interceptor.y=11;interceptor.hp=interceptor.maxHp=100;
+ siegeGroup.push_back(interceptor);
+ assert(specialistBuildings.updateCombat(siegeGroup,specialistMap));
+ assert(!specialistBuildings.projectiles().empty()&&targetBuilding.hp==structureHp);
+ siegeGroup.back().x=8;siegeGroup.back().y=11;
+ for(int i=0;i<16;++i){specialistBuildings.updateCombat(siegeGroup,specialistMap);if(siegeGroup[0].cooldown>0)--siegeGroup[0].cooldown;}
+ assert(siegeGroup.back().hp<100&&targetBuilding.hp==structureHp);
 
 }
