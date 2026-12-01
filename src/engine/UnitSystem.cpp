@@ -91,13 +91,19 @@ void UnitSystem::update(Map&m,ResourceSystem&rs,Economy&playerEconomy,Economy&en
    if(ex*ex+ey*ey<=0.30f*0.30f&&t<impactT){impact=&victim;impactT=t;}
   }
   if(impact){
-   if(p.explosive){for(auto&v:units_)if(v.hp>0&&v.team!=p.team){float rx=float(v.x)-nx,ry=float(v.y)-ny;float d2=rx*rx+ry*ry;if(d2<=p.splashRadius*p.splashRadius){int splash=d2<0.01f?p.damage:std::max(1,int(p.damage*(1.0f-0.55f*std::sqrt(d2)/p.splashRadius)));v.hp=std::max(0,v.hp-splash);}}}
-   else if(impact->team!=p.team)impact->hp=std::max(0,impact->hp-p.damage);
+   if(p.explosive){
+    const float impactX=oldX+impactT*sx,impactY=oldY+impactT*sy;
+    for(auto&v:units_)if(v.hp>0&&v.team!=p.team){
+     const float rx=float(v.x)-impactX,ry=float(v.y)-impactY;
+     const int splash=calculateSplashDamage(p.damage,rx*rx+ry*ry,p.splashRadius);
+     if(splash>0)v.hp=std::max(0,v.hp-splash);
+    }
+   }else if(impact->team!=p.team)impact->hp=std::max(0,impact->hp-p.damage);
    projectiles_.erase(projectiles_.begin()+static_cast<std::ptrdiff_t>(i));continue;
   }
   p.x=nx;p.y=ny;
   if(distance<=p.speed+0.0001f){
-   if(p.explosive){for(auto&v:units_)if(v.hp>0&&v.team!=p.team){float rx=float(v.x)-p.targetX,ry=float(v.y)-p.targetY;float d2=rx*rx+ry*ry;if(d2<=p.splashRadius*p.splashRadius){int splash=d2<0.01f?p.damage:std::max(1,int(p.damage*(1.0f-0.55f*std::sqrt(d2)/p.splashRadius)));v.hp=std::max(0,v.hp-splash);}}}
+   if(p.explosive){for(auto&v:units_)if(v.hp>0&&v.team!=p.team){float rx=float(v.x)-p.targetX,ry=float(v.y)-p.targetY;int splash=calculateSplashDamage(p.damage,rx*rx+ry*ry,p.splashRadius);if(splash>0)v.hp=std::max(0,v.hp-splash);}}
    projectiles_.erase(projectiles_.begin()+static_cast<std::ptrdiff_t>(i));continue;}
   ++i;
  }
