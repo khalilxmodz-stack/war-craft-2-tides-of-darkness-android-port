@@ -20,7 +20,7 @@ bool UnitSystem::orderAttack(int enemyId,const Map&m){auto*u=selected();if(!u||u
 void UnitSystem::update(Map&m,ResourceSystem&rs,Economy&e){
  // Combat orders persist: pursue the assigned enemy, reacquire a route as it moves,
  // and stop cleanly when the target dies or becomes unreachable.
- for(auto&u:units_)if(u.hp>0&&u.team==0&&u.role==UnitRole::Soldier){
+ for(auto&u:units_)if(u.hp>0&&u.role==UnitRole::Soldier){
   if(u.cooldown>0)--u.cooldown;
   Unit*target=nullptr;
   if(u.task==WorkerTask::Attack)for(auto&v:units_)if(v.id==u.attackTargetId&&v.hp>0&&v.team!=u.team){target=&v;break;}
@@ -37,8 +37,8 @@ void UnitSystem::update(Map&m,ResourceSystem&rs,Economy&e){
     if(bx<0){u.moving=false;u.path.clear();}else{u.targetX=bx;u.targetY=by;u.path=std::move(bp);u.moving=!u.path.empty();}
    }
   }else if(u.task==WorkerTask::Idle&&!u.moving){
-   Unit*near=nullptr;int best=4;for(auto&v:units_)if(v.hp>0&&v.team!=u.team){int d=std::abs(u.x-v.x)+std::abs(u.y-v.y);if(d<best){best=d;near=&v;}}
-   if(near&&best<=3){u.task=WorkerTask::Attack;u.attackTargetId=near->id;}
+   Unit*near=nullptr;int best=6;for(auto&v:units_)if(v.hp>0&&v.team!=u.team){int d=std::abs(u.x-v.x)+std::abs(u.y-v.y);if(d<best){best=d;near=&v;}}
+   if(near&&best<=5){u.task=WorkerTask::Attack;u.attackTargetId=near->id;}
   }
  }
  // Workers and other non-combat tasks retain their behavior.
