@@ -16,14 +16,43 @@ bool UnitSystem::findPath(const Unit&u,int tx,int ty,const Map&m,std::vector<std
  if(prev[goal]==-1)return false;out.clear();for(int cur=goal;cur!=start;cur=prev[cur])out.emplace_back(cur%w,cur/w);std::reverse(out.begin(),out.end());return true;}
 bool UnitSystem::orderMove(int x,int y,const Map&m){auto*u=selected();if(!u||x<0||y<0||x>=m.width()||y>=m.height())return false;std::vector<std::pair<int,int>>p;if(!findPath(*u,x,y,m,p))return false;u->task=WorkerTask::Move;u->targetX=x;u->targetY=y;u->path=std::move(p);u->moving=!u->path.empty();return true;}
 bool UnitSystem::orderGather(int x,int y,Map&m,ResourceSystem&,Economy&){auto*u=selected();if(!u||u->role!=UnitRole::Worker||x<0||y<0||x>=m.width()||y>=m.height())return false;auto type=m.at(x,y).type;if(type!=TileType::Forest&&type!=TileType::Gold)return false;int bx=-1,by=-1,best=999;std::vector<std::pair<int,int>>bp;for(int dx=-1;dx<=1;++dx)for(int dy=-1;dy<=1;++dy){if(std::abs(dx)+std::abs(dy)!=1)continue;int ax=x+dx,ay=y+dy;std::vector<std::pair<int,int>>candidate;if(ax<0||ay<0||ax>=m.width()||ay>=m.height()||!m.isWalkable(ax,ay)||occupied(ax,ay,u->id))continue;if(findPath(*u,ax,ay,m,candidate)&&int(candidate.size())<best){best=int(candidate.size());bx=ax;by=ay;bp=std::move(candidate);}}if(bx<0)return false;u->resourceX=x;u->resourceY=y;u->task=type==TileType::Forest?WorkerTask::GatherWood:WorkerTask::GatherGold;u->path=std::move(bp);u->moving=!u->path.empty();u->targetX=bx;u->targetY=by;u->gatherTimer=0;return true;}
-bool UnitSystem::orderAttack(int enemyId,const Map&m){auto*u=selected();if(!u||u->role!=UnitRole::Soldier)return false;auto it=std::find_if(units_.begin(),units_.end(),[&](const Unit&e){return e.id==enemyId&&e.hp>0&&e.team!=u->team;});if(it==units_.end())return false;int d=std::abs(u->x-it->x)+std::abs(u->y-it->y);if(d<=u->range){it->hp=std::max(0,it->hp-u->attack);return true;}int bx=-1,by=-1,best=999;std::vector<std::pair<int,int>>bp;for(int ax=it->x-1;ax<=it->x+1;++ax)for(int ay=it->y-1;ay<=it->y+1;++ay){if(std::abs(ax-it->x)+std::abs(ay-it->y)!=1)continue;std::vector<std::pair<int,int>>p;if(ax<0||ay<0||ax>=m.width()||ay>=m.height()||occupied(ax,ay,u->id)||!m.isWalkable(ax,ay))continue;if(findPath(*u,ax,ay,m,p)&&int(p.size())<best){best=int(p.size());bx=ax;by=ay;bp=std::move(p);}}if(bx<0)return false;u->task=WorkerTask::Move;u->targetX=bx;u->targetY=by;u->path=std::move(bp);u->moving=!u->path.empty();return true;}
+bool UnitSystem::orderAttack(int enemyId,const Map&m){auto*u=selected();if(!u||u->role!=UnitRole::Soldier)return false;auto it=std::find_if(units_.begin(),units_.end(),[&](const Unit&e){return e.id==enemyId&&e.hp>0&&e.team!=u->team;});if(it==units_.end())return false;int d=std::abs(u->x-it->x)+std::abs(u->y-it->y);if(d<=u->range){it->hp=std::max(0,it->hp-u->attack);return true;}int bx=-1,by=-1,best=999;std::vector<std::pair<int,int>>bp;for(int ax=it->x-1;ax<=it->x+1;++ax)for(int ay=it->y-1;ay<=it->y+1;++ay){if(std::abs(ax-it->x)+std::abs(ay-it->y)!=1)continue;std::vector<std::pair<int,int>>p;if(ax<0||ay<0||ax>=m.width()||ay>=m.height()||occupied(ax,ay,u->id)||!m.isWalkable(ax,ay))continue;if(findPath(*u,ax,ay,m,p)&&int(p.size())<best){best=int(p.size());bx=ax;by=ay;bp=std::move(p);}}if(bx<0)return false;u->task=WorkerTask::Attack;u->attackTargetId=enemyId;u->targetX=bx;u->targetY=by;u->path=std::move(bp);u->moving=!u->path.empty();return true;}
 void UnitSystem::update(Map&m,ResourceSystem&rs,Economy&e){
- // Auto-acquire nearby threats; avoid endlessly chasing targets across the map.
- for(auto&u:units_)if(u.hp>0&&u.team==0&&u.role==UnitRole::Soldier&&u.task==WorkerTask::Idle&&!u.moving){Unit*near=nullptr;int best=4;for(auto&v:units_)if(v.hp>0&&v.team!=u.team){int d=std::abs(u.x-v.x)+std::abs(u.y-v.y);if(d<best){best=d;near=&v;}}if(near&&best<=3)orderAttack(near->id,m);}
- for(auto&u:units_)if(u.hp>0&&u.team==0){if(u.cooldown>0)--u.cooldown;Unit*enemy=nullptr;int best=999;for(auto&v:units_)if(v.hp>0&&v.team!=u.team){int d=std::abs(u.x-v.x)+std::abs(u.y-v.y);if(d<=u.range&&d<best){best=d;enemy=&v;}}if(enemy&&!u.cooldown&&u.role==UnitRole::Soldier){enemy->hp=std::max(0,enemy->hp-u.attack);u.cooldown=12;u.moving=false;u.path.clear();u.task=WorkerTask::Idle;continue;}
- if((u.task==WorkerTask::GatherWood||u.task==WorkerTask::GatherGold)&&!u.moving){if(u.resourceX<0||u.resourceY<0||u.resourceX>=m.width()||u.resourceY>=m.height()){u.task=WorkerTask::Idle;continue;}auto t=m.at(u.resourceX,u.resourceY).type;if((u.task==WorkerTask::GatherWood&&t!=TileType::Forest)||(u.task==WorkerTask::GatherGold&&t!=TileType::Gold)){u.task=WorkerTask::Idle;continue;}if(++u.gatherTimer>=45){bool ok=u.task==WorkerTask::GatherWood?rs.gatherWood(u.resourceX,u.resourceY,m,e):rs.gatherGold(u.resourceX,u.resourceY,m,e);u.gatherTimer=0;if(!ok)u.task=WorkerTask::Idle;}}
+ // Combat orders persist: pursue the assigned enemy, reacquire a route as it moves,
+ // and stop cleanly when the target dies or becomes unreachable.
+ for(auto&u:units_)if(u.hp>0&&u.team==0&&u.role==UnitRole::Soldier){
+  if(u.cooldown>0)--u.cooldown;
+  Unit*target=nullptr;
+  if(u.task==WorkerTask::Attack)for(auto&v:units_)if(v.id==u.attackTargetId&&v.hp>0&&v.team!=u.team){target=&v;break;}
+  if(!target&&u.task==WorkerTask::Attack){u.task=WorkerTask::Idle;u.attackTargetId=-1;u.path.clear();u.moving=false;}
+  if(target){
+   int d=std::abs(u.x-target->x)+std::abs(u.y-target->y);
+   if(d<=u.range){u.path.clear();u.moving=false;if(!u.cooldown){target->hp=std::max(0,target->hp-u.attack);u.cooldown=12;if(target->hp<=0){u.task=WorkerTask::Idle;u.attackTargetId=-1;}}}
+   else if(!u.moving||u.path.empty()||u.targetX<target->x-1||u.targetX>target->x+1||u.targetY<target->y-1||u.targetY>target->y+1){
+    int bx=-1,by=-1,best=999;std::vector<std::pair<int,int>>bp;
+    for(int ax=target->x-1;ax<=target->x+1;++ax)for(int ay=target->y-1;ay<=target->y+1;++ay){
+     if(std::abs(ax-target->x)+std::abs(ay-target->y)!=1||ax<0||ay<0||ax>=m.width()||ay>=m.height()||!m.isWalkable(ax,ay)||occupied(ax,ay,u.id))continue;
+     std::vector<std::pair<int,int>>p;if(findPath(u,ax,ay,m,p)&&int(p.size())<best){best=int(p.size());bx=ax;by=ay;bp=std::move(p);}
+    }
+    if(bx<0){u.moving=false;u.path.clear();}else{u.targetX=bx;u.targetY=by;u.path=std::move(bp);u.moving=!u.path.empty();}
+   }
+  }else if(u.task==WorkerTask::Idle&&!u.moving){
+   Unit*near=nullptr;int best=4;for(auto&v:units_)if(v.hp>0&&v.team!=u.team){int d=std::abs(u.x-v.x)+std::abs(u.y-v.y);if(d<best){best=d;near=&v;}}
+   if(near&&best<=3){u.task=WorkerTask::Attack;u.attackTargetId=near->id;}
+  }
  }
- // Validate each step and attempt a fresh route around transient unit blockers.
- for(auto&u:units_)if(u.hp>0&&u.moving&&!u.path.empty()){auto[nx,ny]=u.path.front();if(occupied(nx,ny,u.id)){std::vector<std::pair<int,int>>retry;if(findPath(u,u.targetX,u.targetY,m,retry)){u.path=std::move(retry);if(u.path.empty())u.moving=false;}else{u.moving=false;u.path.clear();u.task=WorkerTask::Idle;}continue;}if(!m.isWalkable(nx,ny)){u.moving=false;u.path.clear();u.task=WorkerTask::Idle;continue;}u.x=nx;u.y=ny;u.path.erase(u.path.begin());if(u.path.empty()){u.moving=false;if(u.task==WorkerTask::Move)u.task=WorkerTask::Idle;}}
+ // Workers and other non-combat tasks retain their behavior.
+ for(auto&u:units_)if(u.hp>0&&u.team==0&&(u.task==WorkerTask::GatherWood||u.task==WorkerTask::GatherGold)&&!u.moving){
+  if(u.resourceX<0||u.resourceY<0||u.resourceX>=m.width()||u.resourceY>=m.height()){u.task=WorkerTask::Idle;continue;}
+  auto t=m.at(u.resourceX,u.resourceY).type;if((u.task==WorkerTask::GatherWood&&t!=TileType::Forest)||(u.task==WorkerTask::GatherGold&&t!=TileType::Gold)){u.task=WorkerTask::Idle;continue;}
+  if(++u.gatherTimer>=45){bool ok=u.task==WorkerTask::GatherWood?rs.gatherWood(u.resourceX,u.resourceY,m,e):rs.gatherGold(u.resourceX,u.resourceY,m,e);u.gatherTimer=0;if(!ok)u.task=WorkerTask::Idle;}
+ }
+ // Move one tile per update and reroute around temporary blockers.
+ for(auto&u:units_)if(u.hp>0&&u.moving&&!u.path.empty()){
+  auto[nx,ny]=u.path.front();if(occupied(nx,ny,u.id)){std::vector<std::pair<int,int>>retry;if(findPath(u,u.targetX,u.targetY,m,retry)){u.path=std::move(retry);if(u.path.empty())u.moving=false;}else{u.moving=false;u.path.clear();if(u.task==WorkerTask::Move)u.task=WorkerTask::Idle;}continue;}
+  if(!m.isWalkable(nx,ny)){u.moving=false;u.path.clear();if(u.task==WorkerTask::Move)u.task=WorkerTask::Idle;continue;}
+  u.x=nx;u.y=ny;u.path.erase(u.path.begin());if(u.path.empty()){u.moving=false;if(u.task==WorkerTask::Move)u.task=WorkerTask::Idle;}
+ }
+}
 }
 }
