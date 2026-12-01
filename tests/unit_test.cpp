@@ -53,7 +53,7 @@ int main(){
  wc2::UnitSystem blockedShots;auto&blockedActors=blockedShots.mutableUnits();for(auto&v:blockedActors)v.hp=0;
  auto&blockedArcher=blockedActors[1];blockedArcher.hp=blockedArcher.maxHp=60;blockedArcher.x=2;blockedArcher.y=4;blockedArcher.role=wc2::UnitRole::Archer;blockedArcher.range=8;blockedArcher.attack=20;blockedArcher.task=wc2::WorkerTask::Attack;blockedArcher.attackTargetId=45;
  wc2::Unit blockedVictim{};blockedVictim.id=45;blockedVictim.team=1;blockedVictim.x=8;blockedVictim.y=4;blockedVictim.hp=blockedVictim.maxHp=100;blockedActors.push_back(blockedVictim);
- shotMap.set(5,4,wc2::TileType::Forest);for(int i=0;i<12;++i)blockedShots.update(shotMap,rs,economy);assert(blockedActors.back().hp==100);
+ for(int y=0;y<shotMap.height();++y)shotMap.set(5,y,wc2::TileType::Forest);for(int i=0;i<12;++i)blockedShots.update(shotMap,rs,economy);assert(blockedActors.back().hp==100);
  // Worker gathering test.
  assert(u.selectAt(12,5));m.set(13,5,wc2::TileType::Forest);assert(u.orderGather(13,5,m,rs,economy));for(int i=0;i<60;i++)u.update(m,rs,economy);assert(economy.stock().wood>=325);
 }
