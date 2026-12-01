@@ -6,19 +6,22 @@ An open-source, experimental native C++ port project focused on bringing RTS gam
 - Tile-based map and walkability checks.
 - Unit selection and movement orders with grid pathfinding.
 - Worker resource gathering (wood and gold) with economy integration.
-- Basic combat units, health, attack damage, and attack range.
+- Distinct combat classes: melee Soldiers, long-range Archers, heavy Siege engines with bonus structure damage, and Scouts with extended reconnaissance vision.
+- Typed Barracks production queues with class-specific costs, health, attack, range, and technology-gated Siege production; Town Halls continue to train Workers.
+- Specialist squad participation in strategic staging, target selection, defensive response, and multi-axis structure assaults.
 - Persistent attack orders: soldiers pursue assigned enemies, re-route when their position changes or movement is obstructed, and stop when the target is defeated.
 - Basic idle soldier threat acquisition on both factions, with enemy soldiers automatically engaging nearby opposing units.
 - Tactical commander AI with worker danger detection and evacuation, two-unit escort response, low-health soldier withdrawal, safe-base recovery, and threat-aware target valuation for Town Halls, Barracks, Tech Centers, Farms and Guard Towers.
 - Multi-stage commander plans with reconnaissance, force muster, probing attacks, main assaults, exploitation, regrouping, strategic withdrawal, and re-planning after casualties or changing power balance.
-- Terrain-aware staging formations with separated destinations, a forward melee line, rear positioning for longer-range units, walkability/occupancy checks, and forest-cover scoring. Structure assaults distribute attackers across distinct cardinal approach lanes to create a basic multi-direction surround.
+- Terrain-weighted Dijkstra pathfinding: Grass, Dirt, Forest and Gold have different traversal costs; movement and combat approach selection prefer lower-cost reachable routes. Structure assaults choose separated flanking firing positions based on route cost, including ranged Siege/Archer standoff positions.
+- Terrain-aware staging formations with separated destinations, a forward melee line, rear positioning for longer-range units, walkability/occupancy checks, and forest-cover scoring.
 - Tactical opponent memory tracks repeated base raids and enemy-worker activity around gold/wood tiles; the commander shifts toward fortification and raises the priority of disrupting exposed enemy workers when supply pressure is detected.
 - Supply disruption target selection prioritizes visible enemy workers under remembered resource pressure, while existing structure scoring continues to value Town Halls, Barracks, Tech Centers and Farms.
 - Adaptive strategic RTS AI with worker allocation by gold/wood demand, autonomous scouting and persistent explored-map intelligence, enemy unit/building contact memory, base expansion, guard towers, perimeter walls, technology research, unit upgrades, threat-responsive defense, and coordinated assault waves with structure targeting.
 - Faction ownership on buildings; construction workers and produced units inherit the owning building's team.
 - Strategic AI regression tests for scouting intel, enemy contacts, tower combat, structure damage, technology upgrades, and faction economy isolation.
 - Town Hall worker production queue (75 gold per worker).
-- Barracks soldier production queue (100 gold / 50 wood per soldier).
+- Barracks specialist queues: Soldier (100 gold / 50 wood), Archer (125 gold / 75 wood), Scout (90 gold / 35 wood), Siege (220 gold / 180 wood; requires a completed Tech Center).
 - Building placement costs, construction progress, and worker assignment.
 - CMake build and automated unit tests.
 
@@ -36,9 +39,9 @@ CI configures, builds, and runs project tests. The repository remains an evolvin
 
 ## Current limitations / roadmap
 - Strategic AI is an initial playable layer, not feature-complete: commander plans use deterministic heuristic scoring and phase timers; full terrain-cost path planning, multi-axis squad manoeuvres, and deeper opponent behavior modelling remain future work.  resource depletion is tile-based, and building choices/army composition are fixed heuristics rather than a technology-aware planner. Each faction now has an independent resource stockpile.
-- Remaining AI work includes terrain-cost tactical pathfinding, distinct archer/siege/scout production classes (the current simulation still models only Worker and Soldier roles, using attack range to separate front/rear positioning), deeper multi-axis manoeuvres against mobile targets, and a full player-facing fog-of-war rendering layer. Current tactical recovery is a lightweight prototype rule, not a full medical/healing system.
-- Building production queues are basic and do not yet provide queue UI, cancellation, or multiple unit types per structure.
-- More complete combat rules, ranged attack behavior, damage timing, and animation integration.
+- Remaining AI work includes deeper multi-axis manoeuvres against mobile targets, squad-specific formations and target doctrine, siege line-of-fire/obstruction rules, and a full player-facing fog-of-war rendering layer. Current tactical recovery is a lightweight prototype rule, not a full medical/healing system.
+- Building production queues are basic and do not yet provide queue UI, cancellation, or per-unit production progress.
+- More complete combat rules, projectile simulation, line-of-sight checks for ranged attacks, damage timing, and animation integration.
 - More robust pathfinding, terrain-aware formations, and multi-unit collision resolution.
 - RTS command UI and touch gesture refinement.
 - More advanced technology trees, distinct unit classes, siege logic, and scenario-specific AI personalities.
