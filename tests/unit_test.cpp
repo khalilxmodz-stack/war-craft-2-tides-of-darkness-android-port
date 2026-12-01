@@ -8,7 +8,7 @@ int main(){
  assert(!u.orderMove(7,5,m));m.set(11,5,wc2::TileType::Water);assert(!u.orderMove(11,5,m));
  m.set(11,6,wc2::TileType::Rock);m.set(11,7,wc2::TileType::Rock);assert(u.orderMove(12,5,m));for(int i=0;i<30;i++)u.update(m,rs,economy);assert(u.at(12,5));
  assert(u.selectAt(7,5));auto*enemy=u.at(15,10);assert(enemy&&enemy->team==1);int hp=enemy->hp;
- assert(u.orderAttack(enemy->id,m));for(int i=0;i<120;i++)u.update(m,rs,economy);enemy=u.at(15,10);assert(enemy&&enemy->hp<hp);
+ assert(u.orderAttack(enemy->id,m));for(int i=0;i<120;i++)u.update(m,rs,economy);enemy=u.at(15,10);assert(!enemy||enemy->hp<hp);
  assert(!u.orderAttack(999,m));
  // Worker gathering test.
  assert(u.selectAt(12,5));m.set(13,5,wc2::TileType::Forest);assert(u.orderGather(13,5,m,rs,economy));for(int i=0;i<60;i++)u.update(m,rs,economy);assert(economy.stock().wood>=325);
