@@ -56,7 +56,7 @@ class AssetPipelineTests(unittest.TestCase):
 
     def test_grp_frame_table_offset_variant(self):
         data = struct.pack("<HHH", 1, 2, 1)
-        data += struct.pack("<BBBBI", 0, 0, 2, 1, 20)
+        data += struct.pack("<BBBBI", 0, 0, 2, 1, 26)
         data += bytes(6) + struct.pack("<H", 2) + bytes((2, 1, 2))
         canvas_w, canvas_h, frames = decode_grp(data)
         self.assertEqual((canvas_w, canvas_h), (2, 1))
