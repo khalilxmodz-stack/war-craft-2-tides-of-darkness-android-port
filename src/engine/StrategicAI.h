@@ -12,6 +12,8 @@ public:
  int exploredTiles()const noexcept;
  int knownEnemyContacts()const noexcept;
  int retreatingWorkers()const noexcept{return retreatingWorkers_;}
+ int playerAggressionMemory()const noexcept{return playerAggressionMemory_;}
+ int playerSupplyPressureMemory()const noexcept{return playerSupplyPressureMemory_;}
  int retreatingSoldiers()const noexcept{return retreatingSoldiers_;}
  AIStrategy strategy()const noexcept{return strategy_;}
  int waveNumber()const noexcept{return waveNumber_;}
@@ -21,7 +23,7 @@ public:
 private:
  struct Contact{int id,x,y,lastSeen;bool building;BuildingType type;};
  unsigned tick_{};bool initialized_{};int baseX_{18},baseY_{10};int playerPower_{},aiPower_{};
- int waveNumber_{};int lastResearchTick_{};int lastWaveTick_{};int scoutCursor_{};int retreatingWorkers_{},retreatingSoldiers_{},lastTacticalHealTick_{};
+ int waveNumber_{};int playerAggressionMemory_{},playerSupplyPressureMemory_{};int lastResearchTick_{};int lastWaveTick_{};int scoutCursor_{};int retreatingWorkers_{},retreatingSoldiers_{},lastTacticalHealTick_{};
  AttackPlanStage planStage_{AttackPlanStage::Idle};unsigned planStageTick_{};int planTargetId_{-1};bool planTargetBuilding_{};int planTargetX_{-1},planTargetY_{-1};int planStartArmy_{},planStartTargetHp_{},planLastTargetHp_{},planNoProgressTicks_{},planPlanPower_{};int planRevisions_{},completedPlans_{};
  AIStrategy strategy_{AIStrategy::Economy};
  std::vector<unsigned char> explored_,visible_;std::vector<Contact> contacts_;
