@@ -57,8 +57,10 @@ int main(){
  for(int y=0;y<shotMap.height();++y)shotMap.set(5,y,wc2::TileType::Rock);for(int i=0;i<12;++i)blockedShots.update(shotMap,rs,economy);assert(blockedActors.back().hp==100);
  // Swept projectile collision must hit a unit that steps into the lane after firing.
  wc2::UnitSystem crossingShot;auto&crossingActors=crossingShot.mutableUnits();for(auto&v:crossingActors)v.hp=0;
- auto&crossingArcher=crossingActors[1];crossingArcher.hp=crossingArcher.maxHp=60;crossingArcher.x=2;crossingArcher.y=4;crossingArcher.role=wc2::UnitRole::Archer;crossingArcher.range=7;crossingArcher.attack=17;crossingArcher.task=wc2::WorkerTask::Attack;crossingArcher.attackTargetId=46;
+ auto&crossingArcher=crossingActors[1];crossingArcher.hp=crossingArcher.maxHp=60;crossingArcher.x=2;crossingArcher.y=4;crossingArcher.role=wc2::UnitRole::Archer;crossingArcher.range=7;crossingArcher.attack=17;
  wc2::Unit crossingVictim{};crossingVictim.id=46;crossingVictim.team=1;crossingVictim.role=wc2::UnitRole::Worker;crossingVictim.x=8;crossingVictim.y=4;crossingVictim.hp=crossingVictim.maxHp=100;crossingActors.push_back(crossingVictim);
+ assert(wc2::hasProjectileLineOfSight(shotMap,2,4,8,4));
+ assert(crossingShot.selectAt(2,4));assert(crossingShot.orderAttack(46,shotMap));
  crossingShot.update(shotMap,rs,economy);assert(!crossingShot.projectiles().empty());crossingActors.back().x=5;crossingActors.back().y=4;
  for(int i=0;i<8;++i)crossingShot.update(shotMap,rs,economy);
  assert(crossingActors.back().hp==83); // Impact is resolved on the swept segment, not the stale aim point.
