@@ -23,7 +23,7 @@ class AssetPipelineTests(unittest.TestCase):
     def test_grp_literal_frame(self):
         # One 2x1 frame; its row offset points to a two-pixel literal run.
         data = struct.pack("<HHH", 1, 2, 1)
-        data += struct.pack("<BBBBI", 0, 0, 2, 1, 14)
+        data += struct.pack("<BBBBI", 0, 0, 2, 1, 20)
         data += struct.pack("<H", 2) + bytes((2, 1, 2))
         frames = decode_grp(data)
         self.assertEqual(len(frames), 1)
@@ -35,9 +35,9 @@ class AssetPipelineTests(unittest.TestCase):
         from extract_dosbox_assets import W2SP_HEADER
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "pixel.w2sp"
-            write_w2sp(path, 1, 1, -2, 3, bytes((1, 2, 3, 255)))
+            write_w2sp(path, 1, 1, 1, 1, -2, 3, bytes((1, 2, 3, 255)))
             blob = path.read_bytes()
-            self.assertEqual(W2SP_HEADER.unpack_from(blob), (b"W2SP", 1, 1, -2, 3))
+            self.assertEqual(W2SP_HEADER.unpack_from(blob), (b"W2SP", 1, 1, 1, 1, -2, 3))
             self.assertEqual(blob[W2SP_HEADER.size:], bytes((1, 2, 3, 255)))
 
 

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
-W2SP_HEADER = struct.Struct("<4sHHhh")
+W2SP_HEADER = struct.Struct("<4sHHHHhh")
 PLAYER_SWATCHES = {
     "human": (
         ((0x44, 0x04, 0x00), (0x5C, 0x04, 0x00), (0x7C, 0x00, 0x00), (0xA4, 0x00, 0x00)),
@@ -108,7 +108,7 @@ class WarArchive:
         return bytes(output)
 
 
-def read_palette(archive: WarArchive) -> list[tuple[int, int, int, int]]:
+def read_palette(archive: WarArchive) -> tuple[int, list[tuple[int, int, int, int]]]:
     candidates = [2, 18, 10, 251, 314, 315, 316, 317, 318, 319]
     palette_data = None
     selected = None
@@ -149,7 +149,7 @@ def recolor(rgb: tuple[int, int, int], team: str) -> tuple[int, int, int]:
     return rgb
 
 
-def decode_grp(data: bytes) -> list[tuple[int, int, int, int, bytes]]:
+def decode_grp(data: bytes) -> tuple[int, int, list[tuple[int, int, int, int, bytes]]]:
     if len(data) < 6:
         raise ValueError("GRP entry has no header")
     count, max_width, max_height = struct.unpack_from("<HHH", data, 0)
@@ -218,7 +218,7 @@ def write_w2sp(path: Path, width: int, height: int, xoff: int, yoff: int, rgba: 
         raise ValueError("invalid W2SP image")
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("wb") as f:
-        f.write(W2SP_HEADER.pack(b"W2SP", width, height, xoff, yoff))
+        f.write(W2SP_HEADER.pack(b"W2SP", width, height, canvas_width, canvas_height, xoff, yoff))
         f.write(rgba)
 
 
@@ -319,29 +319,29 @@ def extract_archive(archive_path: Path, output_dir: Path) -> dict:
         for old in directory.glob("*.w2sp"):
             old.unlink()
 
-    report = {"source": member, "war_magic": war.magic, "war_entries": len(war.offsets), "sprites": {}, "terrain": {}}
-    for key, entry_id in {**UNIT_ENTRIES, **BUILDING_ENTRIES}.items():
+    report = {"source": member, "war_magic": war.magic, "war_entries": len(war.offsets), "palette_entry": palette_entry, "sprites": {}, "terrain": {}}
+    for key, entry_id in {**UNIT_ENTRIES, **building_entries}.items():
         try:
             raw = war.entry(entry_id)
-            frames = decode_grp(raw)
+            canvas_width, canvas_height, frames = decode_grp(raw)
         except (IndexError, ValueError, struct.error):
             continue
         team = key.rsplit("_", 1)[-1]
         written = 0
         for frame_index, (xoff, yoff, width, height, indices) in enumerate(frames[:8]):
             filename = f"{key}_{frame_index:02d}.w2sp"
-            write_w2sp(sprite_dir / filename, width, height, xoff, yoff, to_rgba(indices, palette, team))
+            write_w2sp(sprite_dir / filename, width, height, canvas_width, canvas_height, xoff, yoff, to_rgba(indices, palette, team))
             written += 1
         if written:
             report["sprites"][key] = {"entry": entry_id, "frames": written}
 
     try:
-        tiles = decode_tileset(war, palette)
+        tiles = decode_tileset(war, palette, palette_entry)
         selected = choose_terrain_tiles(tiles)
     except (IndexError, ValueError, struct.error):
         tiles, selected = [], {}
     for name, (tile_id, rgba) in selected.items():
-        write_w2sp(tile_dir / f"terrain_{name}.w2sp", 32, 32, 0, 0, rgba)
+        write_w2sp(tile_dir / f"terrain_{name}.w2sp", 32, 32, 32, 32, 0, 0, rgba)
         report["terrain"][name] = {"tile_id": tile_id, "size": "32x32"}
 
     if not report["sprites"]:
