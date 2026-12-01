@@ -13,7 +13,7 @@ public:
  bool updateProduction(std::vector<Unit>&units,Map&map);
  bool updateConstruction(std::vector<Unit>&units,Map&map);
  bool assignBuilder(int buildingId,std::vector<Unit>&units,const Map&map);
- const std::vector<Building>&buildings()const noexcept{return buildings_;}
+ const std::vector<Building>&buildings()const noexcept{return buildings_;} std::vector<Building>&mutableBuildings()noexcept{return buildings_;}
  bool occupied(int x,int y)const;
 private: std::vector<Building> buildings_; int nextId_{1};
 };
