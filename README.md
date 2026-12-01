@@ -6,7 +6,7 @@ The launcher records Java crashes, SDL activity/library-loading milestones, devi
 
 `Internal storage/Android/media/org.warcraft2.prototype/warcraft2_diagnostics.txt`
 
-After an interrupted game session, the launcher stays on its setup screen instead of immediately relaunching the game. Tap **EXPORT DIAGNOSTIC LOG**, choose a location such as Downloads, then attach `warcraft2_diagnostics.txt` to a message. No broad storage permission is requested.
+After an interrupted game session, or when the SDL native entrypoint exits almost immediately, the launcher stays on its setup screen instead of immediately relaunching the game. Tap **EXPORT DIAGNOSTIC LOG**, choose a location such as Downloads, then attach `warcraft2_diagnostics.txt` to a message. No broad storage permission is requested.
 
 ## Android first launch: select your game folder
 
