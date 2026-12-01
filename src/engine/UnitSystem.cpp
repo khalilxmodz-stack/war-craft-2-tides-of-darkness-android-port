@@ -52,7 +52,7 @@ void UnitSystem::update(Map&m,ResourceSystem&rs,Economy&playerEconomy,Economy&en
   }else if(u.task==WorkerTask::Idle&&!u.moving){
    // Acquire only targets that can actually be reached. Prefer enemy soldiers
    // over workers at equal distance so defenders react to immediate threats.
-   Unit*near=nullptr;int bestScore=999;int bestX=-1,bestY=-1;
+   Unit*near=nullptr;int bestScore=999,bestRoute=std::numeric_limits<int>::max();int bestX=-1,bestY=-1;
    std::vector<std::pair<int,int>>bestPath;
    for(auto&v:units_)if(v.hp>0&&v.team!=u.team){
     int distance=std::abs(u.x-v.x)+std::abs(u.y-v.y);
@@ -63,7 +63,7 @@ void UnitSystem::update(Map&m,ResourceSystem&rs,Economy&playerEconomy,Economy&en
     for(int ax=v.x-u.range;ax<=v.x+u.range;++ax)for(int ay=v.y-u.range;ay<=v.y+u.range;++ay){
      if(std::abs(ax-v.x)+std::abs(ay-v.y)>u.range||ax<0||ay<0||ax>=m.width()||ay>=m.height()||!m.isWalkable(ax,ay)||occupied(ax,ay,u.id))continue;
      std::vector<std::pair<int,int>>candidate;
-     if(findPath(u,ax,ay,m,candidate)){int route=pathCost(u,ax,ay,m);if(route<best){near=&v;bestScore=score;best=route;bestX=ax;bestY=ay;bestPath=std::move(candidate);}}
+     if(findPath(u,ax,ay,m,candidate)){int route=pathCost(u,ax,ay,m);if(route<bestRoute){near=&v;bestScore=score;bestRoute=route;bestX=ax;bestY=ay;bestPath=std::move(candidate);}}
     }
    }
    if(near){u.task=WorkerTask::Attack;u.attackTargetId=near->id;u.targetX=bestX;u.targetY=bestY;u.path=std::move(bestPath);u.moving=!u.path.empty();}
