@@ -65,13 +65,16 @@ int main(){
  crossingShot.update(crossingMap,rs,economy);assert(!crossingShot.projectiles().empty());crossingActors.back().x=5;crossingActors.back().y=4;
  for(int i=0;i<8;++i)crossingShot.update(crossingMap,rs,economy);
  assert(crossingActors.back().hp==83); // Impact is resolved on the swept segment, not the stale aim point.
+ assert(wc2::calculateSplashDamage(100,0.0f,2.25f)==100);
+ assert(wc2::calculateSplashDamage(100,2.25f*2.25f,2.25f)==45);
+ assert(wc2::calculateSplashDamage(100,2.26f*2.26f,2.25f)==0);
  // Siege shells apply distance-falloff splash damage to multiple enemy units, never allies.
  wc2::Map splashMap(20,12);for(int y=0;y<12;++y)for(int x=0;x<20;++x)splashMap.set(x,y,wc2::TileType::Grass);
  wc2::UnitSystem splashSim;auto&splashUnits=splashSim.mutableUnits();for(auto&v:splashUnits)v.hp=0;
  auto&splashSiege=splashUnits[1];splashSiege.hp=splashSiege.maxHp=125;splashSiege.x=2;splashSiege.y=5;splashSiege.team=0;splashSiege.role=wc2::UnitRole::Siege;splashSiege.attack=30;splashSiege.range=6;
- wc2::Unit splashTarget{};splashTarget.id=60;splashTarget.team=1;splashTarget.x=8;splashTarget.y=5;splashTarget.hp=splashTarget.maxHp=100;splashUnits.push_back(splashTarget);
- wc2::Unit nearbyEnemy{};nearbyEnemy.id=61;nearbyEnemy.team=1;nearbyEnemy.x=8;nearbyEnemy.y=6;nearbyEnemy.hp=nearbyEnemy.maxHp=100;splashUnits.push_back(nearbyEnemy);
- wc2::Unit friendly{};friendly.id=62;friendly.team=0;friendly.x=8;friendly.y=4;friendly.hp=friendly.maxHp=100;splashUnits.push_back(friendly);
+ wc2::Unit splashTarget{};splashTarget.id=60;splashTarget.team=1;splashTarget.role=wc2::UnitRole::Worker;splashTarget.x=8;splashTarget.y=5;splashTarget.hp=splashTarget.maxHp=100;splashUnits.push_back(splashTarget);
+ wc2::Unit nearbyEnemy{};nearbyEnemy.id=61;nearbyEnemy.team=1;nearbyEnemy.role=wc2::UnitRole::Worker;nearbyEnemy.x=8;nearbyEnemy.y=6;nearbyEnemy.hp=nearbyEnemy.maxHp=100;splashUnits.push_back(nearbyEnemy);
+ wc2::Unit friendly{};friendly.id=62;friendly.team=0;friendly.role=wc2::UnitRole::Worker;friendly.x=8;friendly.y=4;friendly.hp=friendly.maxHp=100;splashUnits.push_back(friendly);
  assert(splashSim.selectAt(2,5));assert(splashSim.orderAttack(60,splashMap));int nearbyBefore=splashUnits[5].hp;int friendlyBefore=splashUnits[6].hp;
  for(int i=0;i<40;++i)splashSim.update(splashMap,rs,economy);
  assert(splashUnits[4].hp<100);assert(splashUnits[5].hp<nearbyBefore);assert(splashUnits[6].hp==friendlyBefore);
