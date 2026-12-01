@@ -12,7 +12,7 @@ int main(){
  for(const auto&b:buildings.buildings())if(b.team==1&&b.type==wc2::BuildingType::TownHall)hasTownHall=true;
  assert(hasWorker&&hasTownHall);
  for(int i=0;i<220;++i){
-  ai.update(map,units,resources,economy,buildings);
+  ai.update(map,units,resources,aiEconomy,buildings);
   units.update(map,resources,playerEconomy,aiEconomy);
   buildings.updateConstruction(units.mutableUnits(),map);
   buildings.updateProduction(units.mutableUnits(),map);
