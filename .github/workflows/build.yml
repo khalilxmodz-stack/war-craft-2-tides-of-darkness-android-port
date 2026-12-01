@@ -65,6 +65,8 @@ jobs:
           grep -q 'Game loop received SDL_EVENT_QUIT' src/engine/Game.cpp
           grep -q 'logNative' android/app/src/main/java/org/warcraft2/prototype/CrashDiagnostics.java
           grep -q 'SDL_GetAndroidActivity' src/main.cpp
+          grep -q 'std::fopen' src/main.cpp
+          grep -q 'Android/media/org.warcraft2.prototype/warcraft2_diagnostics.txt' src/main.cpp
           grep -q 'logNativeFromSDL' src/main.cpp
           grep -q 'logNativeFromSDL' android/app/src/main/java/org/warcraft2/prototype/WarcraftSDLActivity.java
           ! grep -q 'JNI_OnLoad' src/main.cpp
