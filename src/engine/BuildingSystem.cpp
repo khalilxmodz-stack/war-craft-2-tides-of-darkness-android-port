@@ -61,7 +61,7 @@ bool BuildingSystem::updateCombat(std::vector<Unit>&units,Map&map){
   int distance=std::abs(u.x-target->x)+std::abs(u.y-target->y);
   if(distance<=u.range&&u.cooldown<=0&&hasProjectileLineOfSight(map,u.x,u.y,target->x,target->y)){
    int damage=u.role==UnitRole::Siege?(u.attack+2)*2:u.attack+2;
-   projectiles_.push_back({float(u.x),float(u.y),float(target->x),float(target->y),u.role==UnitRole::Siege?0.18f:0.32f,u.id,target->id,damage,u.team,true});
+   projectiles_.push_back({float(u.x),float(u.y),float(target->x),float(target->y),u.role==UnitRole::Siege?0.18f:0.32f,u.id,target->id,damage,u.team,true,u.role==UnitRole::Siege?1.5f:0.0f,u.role==UnitRole::Siege});
    u.cooldown=u.role==UnitRole::Siege?28:16;changed=true;
   }
  }
@@ -93,7 +93,8 @@ bool BuildingSystem::updateCombat(std::vector<Unit>&units,Map&map){
     if(ex*ex+ey*ey<=0.30f*0.30f&&t<impactT){impact=&victim;impactT=t;}
    }
    if(impact){
-    if(impact->team!=p.team){impact->hp=std::max(0,impact->hp-p.damage);changed=true;}
+    if(p.explosive){for(auto&v:units)if(v.hp>0&&v.team!=p.team){float rx=float(v.x)-nx,ry=float(v.y)-ny,d2=rx*rx+ry*ry;if(d2<=p.splashRadius*p.splashRadius){int dmg=d2<0.01f?p.damage:std::max(1,int(p.damage*(1.0f-0.4f*std::sqrt(d2)/p.splashRadius)));v.hp=std::max(0,v.hp-dmg);changed=true;}}}
+    else if(impact->team!=p.team){impact->hp=std::max(0,impact->hp-p.damage);changed=true;}
     projectiles_.erase(projectiles_.begin()+static_cast<std::ptrdiff_t>(i));continue;
    }
   }
@@ -102,8 +103,11 @@ bool BuildingSystem::updateCombat(std::vector<Unit>&units,Map&map){
    if(p.targetsBuilding){
     auto target=std::find_if(buildings_.begin(),buildings_.end(),[&](const Building&v){return v.id==p.targetId&&v.hp>0&&v.team!=p.team;});
     if(target!=buildings_.end()&&std::abs(target->x-p.targetX)<=0.6f&&std::abs(target->y-p.targetY)<=0.6f){
+     const int impactX=target->x,impactY=target->y;
      target->hp=std::max(0,target->hp-p.damage);changed=true;
-     if(target->hp==0){map.set(target->x,target->y,TileType::Grass);for(auto&u:units)if(u.task==WorkerTask::AttackBuilding&&u.attackTargetId==target->id){u.task=WorkerTask::Idle;u.attackTargetId=-1;}}
+     if(p.explosive){for(auto&bld:buildings_)if(bld.hp>0&&bld.team!=p.team){float rx=float(bld.x-impactX),ry=float(bld.y-impactY),d2=rx*rx+ry*ry;if(d2<=p.splashRadius*p.splashRadius){int dmg=d2<0.01f?p.damage:std::max(1,int(p.damage*(1.0f-0.4f*std::sqrt(d2)/p.splashRadius)));bld.hp=std::max(0,bld.hp-dmg);}}}
+     for(auto&v:units)if(v.hp>0&&v.team!=p.team){float rx=float(v.x-impactX),ry=float(v.y-impactY),d2=rx*rx+ry*ry;if(p.explosive&&d2<=p.splashRadius*p.splashRadius){int dmg=d2<0.01f?p.damage:std::max(1,int(p.damage*(1.0f-0.4f*std::sqrt(d2)/p.splashRadius)));v.hp=std::max(0,v.hp-dmg);}}
+     for(auto&bld:buildings_)if(bld.hp==0){map.set(bld.x,bld.y,TileType::Grass);for(auto&u:units)if(u.task==WorkerTask::AttackBuilding&&u.attackTargetId==bld.id){u.task=WorkerTask::Idle;u.attackTargetId=-1;}}
     }
    }else{
     for(auto&victim:units)if(victim.id==p.targetId&&victim.hp>0&&victim.team!=p.team&&std::abs(victim.x-p.targetX)<=1&&std::abs(victim.y-p.targetY)<=1){victim.hp=std::max(0,victim.hp-p.damage);changed=true;break;}
