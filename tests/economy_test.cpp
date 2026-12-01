@@ -20,4 +20,18 @@ int main(){
  assert(production.place(5,5,wc2::BuildingType::Barracks,pm,pe));auto barracks=production.buildings().back().id;
  auto& list=production.mutableBuildings();list.back().constructionProgress=100;
  std::fprintf(stderr,"stage5\\n");assert(production.trainUnit(barracks,wc2::UnitRole::Soldier,pe));std::vector<wc2::Unit> units;for(int i=0;i<100;i++)production.updateProduction(units,pm);std::fprintf(stderr,"stage6\\n");assert(units.size()==1&&units[0].role==wc2::UnitRole::Soldier);
+ // Barracks supports three specialist combat roles with distinct stats and ranges.
+ wc2::Economy specialistEconomy;specialistEconomy.add(1500,1200);wc2::Map specialistMap(20,20);for(int y=0;y<20;++y)for(int x=0;x<20;++x)specialistMap.set(x,y,wc2::TileType::Grass);
+ wc2::BuildingSystem specialistBuildings;assert(specialistBuildings.place(8,8,wc2::BuildingType::Barracks,specialistMap,specialistEconomy));int specialistBarracks=specialistBuildings.buildings().back().id;specialistBuildings.mutableBuildings().back().constructionProgress=100;
+ assert(specialistBuildings.place(12,8,wc2::BuildingType::TechCenter,specialistMap,specialistEconomy));specialistBuildings.mutableBuildings().back().constructionProgress=100;
+ assert(specialistBuildings.trainUnit(specialistBarracks,wc2::UnitRole::Archer,specialistEconomy));
+ assert(specialistBuildings.trainUnit(specialistBarracks,wc2::UnitRole::Scout,specialistEconomy));
+ assert(specialistBuildings.trainUnit(specialistBarracks,wc2::UnitRole::Siege,specialistEconomy));
+ assert(specialistBuildings.buildings().back().productionQueue.empty()==false || specialistBuildings.buildings().front().productionQueue.size()==3);
+ std::vector<wc2::Unit> specialists;for(int i=0;i<300;++i)specialistBuildings.updateProduction(specialists,specialistMap);
+ assert(specialists.size()==3);
+ assert(specialists[0].role==wc2::UnitRole::Archer&&specialists[0].range==4&&specialists[0].attack<specialists[2].attack);
+ assert(specialists[1].role==wc2::UnitRole::Scout&&specialists[1].range==2);
+ assert(specialists[2].role==wc2::UnitRole::Siege&&specialists[2].range==5&&specialists[2].attack>=30);
+
 }
