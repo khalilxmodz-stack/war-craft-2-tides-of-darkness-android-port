@@ -18,6 +18,15 @@ try:
         print("EXTENSION COUNTS:")
         for ext, count in sorted(counts.items()):
             print(f"  {ext}: {count}")
+        print("ALL FILES:")
+        for info in entries:
+            print(f"  {info.file_size:>10}  {info.filename}")
+        print("WAR FILE HEADERS:")
+        for info in entries:
+            if PurePosixPath(info.filename).suffix.lower() == ".war":
+                with zf.open(info) as stream:
+                    header = stream.read(48)
+                print(f"  {info.filename}: {header.hex(' ')}")
         print("ASSET CANDIDATES:")
         for info in entries:
             ext = PurePosixPath(info.filename).suffix.lower()
