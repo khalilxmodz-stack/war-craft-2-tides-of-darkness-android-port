@@ -43,7 +43,7 @@ void UnitSystem::update(Map&m,ResourceSystem&rs,Economy&playerEconomy,Economy&en
   if(!target&&u.task==WorkerTask::Attack){u.task=WorkerTask::Idle;u.attackTargetId=-1;u.path.clear();u.moving=false;}
   if(target){
    int d=std::abs(u.x-target->x)+std::abs(u.y-target->y);
-   if(d<=u.range&&hasLineOfSight(m,u.x,u.y,target->x,target->y)){u.path.clear();u.moving=false;if(!u.cooldown){projectiles_.push_back({float(u.x),float(u.y),float(target->x),float(target->y),u.role==UnitRole::Siege?0.22f:0.42f,u.id,target->id,u.attack,u.team,false});u.cooldown=u.role==UnitRole::Siege?24:12;}}
+   if(d<=u.range&&hasLineOfSight(m,u.x,u.y,target->x,target->y)){u.path.clear();u.moving=false;if(!u.cooldown){projectiles_.push_back({float(u.x),float(u.y),float(target->x),float(target->y),u.role==UnitRole::Siege?0.22f:0.42f,u.id,target->id,u.attack,u.team,false,u.role==UnitRole::Siege?1.65f:0.0f,u.role==UnitRole::Siege});u.cooldown=u.role==UnitRole::Siege?24:12;}}
    else if(!hasLineOfSight(m,u.x,u.y,target->x,target->y)||!u.moving||u.path.empty()||std::abs(u.targetX-target->x)+std::abs(u.targetY-target->y)>u.range){
     int bx=-1,by=-1,best=std::numeric_limits<int>::max();std::vector<std::pair<int,int>>bp;
     for(int ax=target->x-u.range;ax<=target->x+u.range;++ax)for(int ay=target->y-u.range;ay<=target->y+u.range;++ay){
@@ -91,11 +91,14 @@ void UnitSystem::update(Map&m,ResourceSystem&rs,Economy&playerEconomy,Economy&en
    if(ex*ex+ey*ey<=0.30f*0.30f&&t<impactT){impact=&victim;impactT=t;}
   }
   if(impact){
-   if(impact->team!=p.team)impact->hp=std::max(0,impact->hp-p.damage);
+   if(p.explosive){for(auto&v:units_)if(v.hp>0&&v.team!=p.team){float rx=float(v.x)-nx,ry=float(v.y)-ny;float d2=rx*rx+ry*ry;if(d2<=p.splashRadius*p.splashRadius){int splash=d2<0.01f?p.damage:std::max(1,int(p.damage*(1.0f-0.45f*std::sqrt(d2)/p.splashRadius)));v.hp=std::max(0,v.hp-splash);}}}
+   else if(impact->team!=p.team)impact->hp=std::max(0,impact->hp-p.damage);
    projectiles_.erase(projectiles_.begin()+static_cast<std::ptrdiff_t>(i));continue;
   }
   p.x=nx;p.y=ny;
-  if(distance<=p.speed+0.0001f){projectiles_.erase(projectiles_.begin()+static_cast<std::ptrdiff_t>(i));continue;}
+  if(distance<=p.speed+0.0001f){
+   if(p.explosive){for(auto&v:units_)if(v.hp>0&&v.team!=p.team){float rx=float(v.x)-p.targetX,ry=float(v.y)-p.targetY;float d2=rx*rx+ry*ry;if(d2<=p.splashRadius*p.splashRadius){int splash=d2<0.01f?p.damage:std::max(1,int(p.damage*(1.0f-0.45f*std::sqrt(d2)/p.splashRadius)));v.hp=std::max(0,v.hp-splash);}}}
+   projectiles_.erase(projectiles_.begin()+static_cast<std::ptrdiff_t>(i));continue;}
   ++i;
  }
  // Workers and other non-combat tasks retain their behavior.
