@@ -424,7 +424,7 @@ void Game::render(){
    SDL_SetRenderDrawColor(renderer_,45,145,205,255);SDL_FRect trainBar{panelX+76,49,110*std::max(0,progress)/100.0f,3};SDL_RenderFillRect(renderer_,&trainBar);
    int row=0;for(UnitRole role:building.productionQueue){
     const SDL_Color color=roleColor(role);SDL_SetRenderDrawColor(renderer_,color.r,color.g,color.b,255);
-    SDL_FRect queueRow{panelX+8,57+row*12,140,9};SDL_RenderFillRect(renderer_,&queueRow);
+    SDL_FRect queueRow{panelX+8.0f,float(57+row*12),140.0f,9.0f};SDL_RenderFillRect(renderer_,&queueRow);
     debugText(renderer_,panelX+10,58+row*12,roleName(role),{20,25,30,255});
     debugText(renderer_,panelX+166,58+row*12,"X",{255,100,100,255});
     if(++row>=8)break;
