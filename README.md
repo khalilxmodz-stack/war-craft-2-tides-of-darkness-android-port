@@ -44,6 +44,7 @@ CI configures, builds, and runs project tests. The repository remains an evolvin
 - Building production queues are basic and do not yet provide queue UI, cancellation, or per-unit production progress.
 - Physical projectile simulation for ranged units, Siege engines and Guard Towers, with visible in-flight shots, travel time, target validation, and terrain collision.
 - Line-of-fire checks prevent shots passing through forests, rock, water, walls and occupied building tiles; blocked lanes force units to reposition before firing. Siege shots have a slower, heavier travel profile.
+- Swept projectile-vs-unit collision resolves impacts along each frame's movement segment, including units that move into a shot lane after launch; allied units physically intercept shots without taking friendly-fire damage.
 - More robust pathfinding, terrain-aware formations, and multi-unit collision resolution.
 - RTS command UI and touch gesture refinement.
 - More advanced technology trees, distinct unit classes, siege logic, and scenario-specific AI personalities.

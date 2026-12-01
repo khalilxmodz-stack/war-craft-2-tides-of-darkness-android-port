@@ -77,13 +77,25 @@ void UnitSystem::update(Map&m,ResourceSystem&rs,Economy&playerEconomy,Economy&en
   auto&p=projectiles_[i];float dx=p.targetX-p.x,dy=p.targetY-p.y;
   float distance=std::sqrt(dx*dx+dy*dy);float nx=p.x,ny=p.y;
   if(distance>0.0001f){float step=std::min(p.speed,distance);nx+=dx/distance*step;ny+=dy/distance*step;}
-  bool clear=projectileSegmentClear(m,p.x,p.y,nx,ny);
-  if(!clear){projectiles_.erase(projectiles_.begin()+static_cast<std::ptrdiff_t>(i));continue;}
-  p.x=nx;p.y=ny;
-  if(distance<=p.speed+0.0001f){
-   for(auto&victim:units_)if(victim.id==p.targetId&&victim.hp>0&&victim.team!=p.team&&std::abs(victim.x-p.targetX)<=1&&std::abs(victim.y-p.targetY)<=1){victim.hp=std::max(0,victim.hp-p.damage);break;}
+  const float oldX=p.x,oldY=p.y;
+  if(!projectileSegmentClear(m,oldX,oldY,nx,ny)){projectiles_.erase(projectiles_.begin()+static_cast<std::ptrdiff_t>(i));continue;}
+  // Swept collision: a unit crossing the shot lane is hit even if it was not
+  // standing at the projectile's original destination when the shot was fired.
+  const float sx=nx-oldX,sy=ny-oldY;
+  const float lengthSq=sx*sx+sy*sy;
+  Unit*impact=nullptr;float impactT=2.0f;
+  for(auto&victim:units_)if(victim.hp>0&&victim.id!=p.sourceId){
+   const float vx=float(victim.x)-oldX,vy=float(victim.y)-oldY;
+   const float t=lengthSq>0.000001f?std::clamp((vx*sx+vy*sy)/lengthSq,0.0f,1.0f):0.0f;
+   const float ex=oldX+t*sx-float(victim.x),ey=oldY+t*sy-float(victim.y);
+   if(ex*ex+ey*ey<=0.30f*0.30f&&t<impactT){impact=&victim;impactT=t;}
+  }
+  if(impact){
+   if(impact->team!=p.team)impact->hp=std::max(0,impact->hp-p.damage);
    projectiles_.erase(projectiles_.begin()+static_cast<std::ptrdiff_t>(i));continue;
   }
+  p.x=nx;p.y=ny;
+  if(distance<=p.speed+0.0001f){projectiles_.erase(projectiles_.begin()+static_cast<std::ptrdiff_t>(i));continue;}
   ++i;
  }
  // Workers and other non-combat tasks retain their behavior.

@@ -55,6 +55,13 @@ int main(){
  auto&blockedArcher=blockedActors[1];blockedArcher.hp=blockedArcher.maxHp=60;blockedArcher.x=2;blockedArcher.y=4;blockedArcher.role=wc2::UnitRole::Archer;blockedArcher.range=8;blockedArcher.attack=20;blockedArcher.task=wc2::WorkerTask::Attack;blockedArcher.attackTargetId=45;
  wc2::Unit blockedVictim{};blockedVictim.id=45;blockedVictim.team=1;blockedVictim.x=8;blockedVictim.y=4;blockedVictim.hp=blockedVictim.maxHp=100;blockedActors.push_back(blockedVictim);
  for(int y=0;y<shotMap.height();++y)shotMap.set(5,y,wc2::TileType::Rock);for(int i=0;i<12;++i)blockedShots.update(shotMap,rs,economy);assert(blockedActors.back().hp==100);
+ // Swept projectile collision must hit a unit that steps into the lane after firing.
+ wc2::UnitSystem crossingShot;auto&crossingActors=crossingShot.mutableUnits();for(auto&v:crossingActors)v.hp=0;
+ auto&crossingArcher=crossingActors[1];crossingArcher.hp=crossingArcher.maxHp=60;crossingArcher.x=2;crossingArcher.y=4;crossingArcher.role=wc2::UnitRole::Archer;crossingArcher.range=7;crossingArcher.attack=17;crossingArcher.task=wc2::WorkerTask::Attack;crossingArcher.attackTargetId=46;
+ wc2::Unit crossingVictim{};crossingVictim.id=46;crossingVictim.team=1;crossingVictim.role=wc2::UnitRole::Worker;crossingVictim.x=8;crossingVictim.y=4;crossingVictim.hp=crossingVictim.maxHp=100;crossingActors.push_back(crossingVictim);
+ crossingShot.update(shotMap,rs,economy);assert(!crossingShot.projectiles().empty());crossingActors.back().x=5;crossingActors.back().y=4;
+ for(int i=0;i<8;++i)crossingShot.update(shotMap,rs,economy);
+ assert(crossingActors.back().hp==83); // Impact is resolved on the swept segment, not the stale aim point.
  // Worker gathering test.
  assert(u.selectAt(12,5));m.set(13,5,wc2::TileType::Forest);assert(u.orderGather(13,5,m,rs,economy));for(int i=0;i<60;i++)u.update(m,rs,economy);assert(economy.stock().wood>=325);
 }
