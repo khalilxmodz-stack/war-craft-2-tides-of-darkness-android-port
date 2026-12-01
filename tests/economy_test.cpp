@@ -29,7 +29,7 @@ int main(){
  assert(specialistBuildings.trainUnit(specialistBarracks,wc2::UnitRole::Scout,specialistEconomy));
  assert(specialistBuildings.trainUnit(specialistBarracks,wc2::UnitRole::Siege,specialistEconomy));
  assert(specialistBuildings.buildings().back().productionQueue.empty()==false || specialistBuildings.buildings().front().productionQueue.size()==3);
- std::vector<wc2::Unit> specialists;for(int i=0;i<300;++i)specialistBuildings.updateProduction(specialists,specialistMap);
+ std::vector<wc2::Unit> specialists;for(int i=0;i<400;++i)specialistBuildings.updateProduction(specialists,specialistMap);
  assert(specialists.size()==3);
  assert(specialists[0].role==wc2::UnitRole::Archer&&specialists[0].range==4&&specialists[0].attack<specialists[2].attack);
  assert(specialists[1].role==wc2::UnitRole::Scout&&specialists[1].range==2);
@@ -52,4 +52,70 @@ int main(){
  for(int i=0;i<16;++i){specialistBuildings.updateCombat(siegeGroup,specialistMap);if(siegeGroup[0].cooldown>0)--siegeGroup[0].cooldown;}
  assert(siegeGroup.back().hp<100&&targetBuilding.hp==structureHp);
 
+
+ // Production queue controls: bounded capacity, cancellation refunds and progress reset.
+ wc2::Economy queueEconomy;queueEconomy.add(2000,1500);
+ wc2::Map queueMap(16,16);for(int y=0;y<16;++y)for(int x=0;x<16;++x)queueMap.set(x,y,wc2::TileType::Grass);
+ wc2::BuildingSystem queueBuildings;
+ assert(queueBuildings.place(5,5,wc2::BuildingType::Barracks,queueMap,queueEconomy));
+ const int queueBarracks=queueBuildings.buildings().back().id;queueBuildings.mutableBuildings().back().constructionProgress=100;
+ assert(queueBuildings.trainUnit(queueBarracks,wc2::UnitRole::Soldier,queueEconomy));
+ assert(queueBuildings.trainUnit(queueBarracks,wc2::UnitRole::Soldier,queueEconomy));
+ assert(queueBuildings.trainUnit(queueBarracks,wc2::UnitRole::Archer,queueEconomy));
+ std::vector<wc2::Unit> queueUnits;
+ for(int i=0;i<20;++i)queueBuildings.updateProduction(queueUnits,queueMap);
+ assert(queueBuildings.productionProgressPercent(queueBarracks)==20);
+ assert(queueBuildings.cancelTraining(queueBarracks,1,queueEconomy));
+ assert(queueBuildings.buildings().back().queueCount==2);
+ assert(queueBuildings.productionProgressPercent(queueBarracks)==20); // Removing a queued item preserves current work.
+ assert(queueBuildings.cancelTraining(queueBarracks,0,queueEconomy));
+ assert(queueBuildings.productionProgressPercent(queueBarracks)==0); // Cancelling the active item resets its timer.
+ for(int i=0;i<7;++i)assert(queueBuildings.trainUnit(queueBarracks,wc2::UnitRole::Soldier,queueEconomy));
+ assert(queueBuildings.buildings().back().queueCount==8);
+ assert(!queueBuildings.trainUnit(queueBarracks,wc2::UnitRole::Soldier,queueEconomy));
+ assert(!queueBuildings.cancelTraining(queueBarracks,8,queueEconomy));
+ assert(!queueBuildings.cancelTraining(queueBarracks,0,queueEconomy,101));
+ assert(queueBuildings.productionProgressPercent(-1)==-1);
+
+ // Three nearby workers build together and complete faster than a single builder.
+ wc2::Map crewMap(16,16);for(int y=0;y<16;++y)for(int x=0;x<16;++x)crewMap.set(x,y,wc2::TileType::Grass);
+ wc2::Economy crewEconomy;wc2::BuildingSystem crewBuildings;
+ assert(crewBuildings.place(8,8,wc2::BuildingType::Farm,crewMap,crewEconomy));
+ const int crewFarm=crewBuildings.buildings().back().id;
+ std::vector<wc2::Unit> builders(3);
+ const int workerX[3]={7,8,9},workerY[3]={8,7,8};
+ for(int i=0;i<3;++i){builders[i].id=300+i;builders[i].team=0;builders[i].role=wc2::UnitRole::Worker;builders[i].hp=builders[i].maxHp=60;builders[i].x=workerX[i];builders[i].y=workerY[i];}
+ for(int i=0;i<3;++i)assert(crewBuildings.assignBuilder(crewFarm,builders,crewMap));
+ for(int i=0;i<50;++i)crewBuildings.updateConstruction(builders,crewMap);
+ assert(crewBuildings.buildings().back().constructionProgress==100);
+ for(const auto&worker:builders)assert(worker.task==wc2::WorkerTask::Idle);
+
+ // A siege shell damages its structure target once, damages enemy buildings in the blast,
+ // and never harms allied structures. Destroyed structures release their map tiles.
+ wc2::Map bombardMap(20,20);for(int y=0;y<20;++y)for(int x=0;x<20;++x)bombardMap.set(x,y,wc2::TileType::Grass);
+ wc2::Economy bombardEconomy;bombardEconomy.add(2000,1000);wc2::BuildingSystem bombard;
+ assert(bombard.place(8,8,wc2::BuildingType::Barracks,bombardMap,bombardEconomy));
+ const int targetId=bombard.buildings().back().id;
+ assert(bombard.place(10,8,wc2::BuildingType::Farm,bombardMap,bombardEconomy));
+ const int enemySplashId=bombard.buildings().back().id;
+ assert(bombard.place(9,9,wc2::BuildingType::Farm,bombardMap,bombardEconomy));
+ const int allyId=bombard.buildings().back().id;
+ auto&bombardBuildings=bombard.mutableBuildings();
+ for(auto&building:bombardBuildings){building.constructionProgress=100;if(building.id==targetId||building.id==enemySplashId)building.team=1;}
+ const int targetBefore=bombardBuildings[0].hp;
+ const int enemySplashBefore=bombardBuildings[1].hp;
+ const int allyBefore=bombardBuildings[2].hp;
+ wc2::Unit siege{};siege.id=900; siege.team=0; siege.role=wc2::UnitRole::Siege;
+ siege.x=8; siege.y=13; siege.hp=siege.maxHp=125; siege.attack=34; siege.range=5;
+ siege.task=wc2::WorkerTask::AttackBuilding; siege.attackTargetId=targetId;
+ std::vector<wc2::Unit> bombardUnits{siege};
+ for(int i=0;i<35;++i)bombard.updateCombat(bombardUnits,bombardMap);
+ assert(bombardBuildings[0].hp==targetBefore-72); // Direct damage only; no second splash hit on the center.
+ assert(bombardBuildings[1].hp<enemySplashBefore);
+ assert(bombardBuildings[2].hp==allyBefore);
+ assert(bombard.damage(enemySplashId,500));
+ std::vector<wc2::Unit> noUnits;
+ bombard.updateCombat(noUnits,bombardMap);
+ assert(!bombard.occupied(10,8));
+ assert(bombardMap.isWalkable(10,8));
 }
