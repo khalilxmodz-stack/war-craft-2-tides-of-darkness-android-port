@@ -240,10 +240,30 @@ void StrategicAI::manageArmy(Map&m,UnitSystem&u,BuildingSystem&b){
   return issueAttack(u,unit.id,planTargetId_,m);
  };
  auto rally=[&](Unit&unit,int slot,bool retreat){
-  int radius=retreat?2:4;
-  int tx=std::clamp(bx+(slot%3-1)*radius,1,m.width()-2);
-  int ty=std::clamp(by+(slot/3+1)*radius,1,m.height()-2);
-  if(!m.isWalkable(tx,ty)||b.occupied(tx,ty)){tx=bx;ty=std::clamp(by+1,1,m.height()-2);}
+  // A shallow two-line formation: melee units hold the forward rank while
+  // longer-range units occupy the rear rank and keep a clear firing lane.
+  const int column=(slot%4)-2;
+  const int rank=slot/4;
+  const int desiredX=std::clamp(bx+column*2,1,m.width()-2);
+  const int desiredY=std::clamp(by+(retreat?2:(unit.range>1?7+rank*2:4+rank*2)),1,m.height()-2);
+  int tx=-1,ty=-1,best=std::numeric_limits<int>::max();
+  for(int radius=0;radius<=2;++radius){
+   for(int dy=-radius;dy<=radius;++dy)for(int dx=-radius;dx<=radius;++dx){
+    if(std::max(std::abs(dx),std::abs(dy))!=radius)continue;
+    int x=desiredX+dx,y=desiredY+dy;
+    if(x<1||y<1||x>=m.width()-1||y>=m.height()-1||!m.isWalkable(x,y)||b.occupied(x,y))continue;
+    bool occupied=false;
+    for(const auto&other:u.units())if(other.hp>0&&other.id!=unit.id&&other.x==x&&other.y==y){occupied=true;break;}
+    if(occupied)continue;
+    int score=(std::abs(x-desiredX)+std::abs(y-desiredY))*12;
+    // Forest is useful cover for the front line; keep ranged support on open ground.
+    if(m.at(x,y).type==TileType::Forest)score+=(unit.range>1?8:-3);
+    if(m.at(x,y).type==TileType::Gold)score+=4;
+    if(score<best){best=score;tx=x;ty=y;}
+   }
+   if(tx>=0)break;
+  }
+  if(tx<0)return;
   if(unit.moving&&unit.targetX==tx&&unit.targetY==ty)return;
   if(std::abs(unit.x-tx)+std::abs(unit.y-ty)<=1)return;
   unit.task=WorkerTask::Idle;unit.attackTargetId=-1;unit.path.clear();unit.moving=false;
@@ -287,12 +307,13 @@ void StrategicAI::manageArmy(Map&m,UnitSystem&u,BuildingSystem&b){
  }
  if(planStage_==AttackPlanStage::Muster){
   int slot=0,ready=0;
-  for(auto*s:soldiers()){
+  auto formation=soldiers();
+  // Keep front-line units first; ranged units are assigned to the rear rank.
+  std::stable_sort(formation.begin(),formation.end(),[](const Unit*a,const Unit*b){return a->range<b->range;});
+  for(auto*s:formation){
    if(s->task==WorkerTask::Retreat)continue;
-   int tx=std::clamp(bx+((slot%3)-1)*5,1,m.width()-2);
-   int ty=std::clamp(by+((slot/3)+1)*4,1,m.height()-2);
-   if(std::abs(s->x-tx)+std::abs(s->y-ty)<=2&&!s->moving)++ready;
-   else rally(*s,slot,false);
+   rally(*s,slot,false);
+   if(!s->moving&&std::abs(s->x-s->targetX)+std::abs(s->y-s->targetY)<=1)++ready;
    ++slot;
   }
   if(ready>=std::max(2,army*2/3)||tick_-planStageTick_>=72)setStage(AttackPlanStage::Probe);
