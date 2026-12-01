@@ -42,7 +42,7 @@ void UnitSystem::update(Map&m,ResourceSystem&rs,Economy&playerEconomy,Economy&en
    int d=std::abs(u.x-target->x)+std::abs(u.y-target->y);
    if(d<=u.range){u.path.clear();u.moving=false;if(!u.cooldown){target->hp=std::max(0,target->hp-u.attack);u.cooldown=12;if(target->hp<=0){u.task=WorkerTask::Idle;u.attackTargetId=-1;}}}
    else if(!u.moving||u.path.empty()||std::abs(u.targetX-target->x)+std::abs(u.targetY-target->y)>u.range){
-    int bx=-1,by=-1,best=999;std::vector<std::pair<int,int>>bp;
+    int bx=-1,by=-1,best=std::numeric_limits<int>::max();std::vector<std::pair<int,int>>bp;
     for(int ax=target->x-u.range;ax<=target->x+u.range;++ax)for(int ay=target->y-u.range;ay<=target->y+u.range;++ay){
      if(std::abs(ax-target->x)+std::abs(ay-target->y)>u.range||ax<0||ay<0||ax>=m.width()||ay>=m.height()||!m.isWalkable(ax,ay)||occupied(ax,ay,u.id))continue;
      std::vector<std::pair<int,int>>p;if(findPath(u,ax,ay,m,p)&&int(p.size())<best){best=int(p.size());bx=ax;by=ay;bp=std::move(p);}
@@ -56,14 +56,14 @@ void UnitSystem::update(Map&m,ResourceSystem&rs,Economy&playerEconomy,Economy&en
    std::vector<std::pair<int,int>>bestPath;
    for(auto&v:units_)if(v.hp>0&&v.team!=u.team){
     int distance=std::abs(u.x-v.x)+std::abs(u.y-v.y);
-    if(distance>5)continue;
+    if(distance>u.range+4)continue;
     int rolePenalty=v.role==UnitRole::Worker?3:0;
     int score=distance+rolePenalty;
     if(score>=bestScore)continue;
-    for(int ax=v.x-1;ax<=v.x+1;++ax)for(int ay=v.y-1;ay<=v.y+1;++ay){
-     if(std::abs(ax-v.x)+std::abs(ay-v.y)!=1||ax<0||ay<0||ax>=m.width()||ay>=m.height()||!m.isWalkable(ax,ay)||occupied(ax,ay,u.id))continue;
+    for(int ax=v.x-u.range;ax<=v.x+u.range;++ax)for(int ay=v.y-u.range;ay<=v.y+u.range;++ay){
+     if(std::abs(ax-v.x)+std::abs(ay-v.y)>u.range||ax<0||ay<0||ax>=m.width()||ay>=m.height()||!m.isWalkable(ax,ay)||occupied(ax,ay,u.id))continue;
      std::vector<std::pair<int,int>>candidate;
-     if(findPath(u,ax,ay,m,candidate)){near=&v;bestScore=score;bestX=ax;bestY=ay;bestPath=std::move(candidate);}
+     if(findPath(u,ax,ay,m,candidate)){int route=pathCost(u,ax,ay,m);if(route<best){near=&v;bestScore=score;best=route;bestX=ax;bestY=ay;bestPath=std::move(candidate);}}
     }
    }
    if(near){u.task=WorkerTask::Attack;u.attackTargetId=near->id;u.targetX=bestX;u.targetY=bestY;u.path=std::move(bestPath);u.moving=!u.path.empty();}
