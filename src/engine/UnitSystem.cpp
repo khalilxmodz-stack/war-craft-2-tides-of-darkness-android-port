@@ -1,5 +1,6 @@
 #include "engine/UnitSystem.h"
 #include "engine/ProjectileGeometry.h"
+#include "engine/BlastTerrain.h"
 #include <queue>
 #include <algorithm>
 #include <array>
@@ -93,6 +94,7 @@ void UnitSystem::update(Map&m,ResourceSystem&rs,Economy&playerEconomy,Economy&en
   if(impact){
    if(p.explosive){
     const float impactX=oldX+impactT*sx,impactY=oldY+impactT*sy;
+    applyBlastTerrain(m,impactX,impactY,p.splashRadius);
     for(auto&v:units_)if(v.hp>0&&v.team!=p.team){
      const float rx=float(v.x)-impactX,ry=float(v.y)-impactY;
      const int splash=calculateSplashDamage(p.damage,rx*rx+ry*ry,p.splashRadius);
@@ -103,7 +105,7 @@ void UnitSystem::update(Map&m,ResourceSystem&rs,Economy&playerEconomy,Economy&en
   }
   p.x=nx;p.y=ny;
   if(distance<=p.speed+0.0001f){
-   if(p.explosive){for(auto&v:units_)if(v.hp>0&&v.team!=p.team){float rx=float(v.x)-p.targetX,ry=float(v.y)-p.targetY;int splash=calculateSplashDamage(p.damage,rx*rx+ry*ry,p.splashRadius);if(splash>0)v.hp=std::max(0,v.hp-splash);}}
+   if(p.explosive){applyBlastTerrain(m,p.targetX,p.targetY,p.splashRadius);for(auto&v:units_)if(v.hp>0&&v.team!=p.team){float rx=float(v.x)-p.targetX,ry=float(v.y)-p.targetY;int splash=calculateSplashDamage(p.damage,rx*rx+ry*ry,p.splashRadius);if(splash>0)v.hp=std::max(0,v.hp-splash);}}
    projectiles_.erase(projectiles_.begin()+static_cast<std::ptrdiff_t>(i));continue;}
   ++i;
  }
