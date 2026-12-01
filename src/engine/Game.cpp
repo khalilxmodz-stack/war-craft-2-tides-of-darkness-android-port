@@ -120,7 +120,7 @@ bool Game::initialize(){
  renderer_=SDL_CreateRenderer(window_,"opengles2");
  if(!renderer_){
   const char*error=SDL_GetError();
-  wc2Diagnostic((std::string("SDL_CreateRenderer(opengles2) FAILED: ")+(error&&*error?error:"(empty)")).c_str());
+  wc2Diagnostic((std::string("SDL_CreateRenderer failed for opengles2: ")+(error&&*error?error:"(empty)")).c_str());
   return false;
  }
  const char*rendererName=SDL_GetRendererName(renderer_);
