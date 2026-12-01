@@ -23,6 +23,7 @@ int main(){
  // Barracks supports three specialist combat roles with distinct stats and ranges.
  wc2::Economy specialistEconomy;specialistEconomy.add(1500,1200);wc2::Map specialistMap(20,20);for(int y=0;y<20;++y)for(int x=0;x<20;++x)specialistMap.set(x,y,wc2::TileType::Grass);
  wc2::BuildingSystem specialistBuildings;assert(specialistBuildings.place(8,8,wc2::BuildingType::Barracks,specialistMap,specialistEconomy));int specialistBarracks=specialistBuildings.buildings().back().id;specialistBuildings.mutableBuildings().back().constructionProgress=100;
+ assert(!specialistBuildings.trainUnit(specialistBarracks,wc2::UnitRole::Siege,specialistEconomy));
  assert(specialistBuildings.place(12,8,wc2::BuildingType::TechCenter,specialistMap,specialistEconomy));specialistBuildings.mutableBuildings().back().constructionProgress=100;
  assert(specialistBuildings.trainUnit(specialistBarracks,wc2::UnitRole::Archer,specialistEconomy));
  assert(specialistBuildings.trainUnit(specialistBarracks,wc2::UnitRole::Scout,specialistEconomy));
