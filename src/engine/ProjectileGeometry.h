@@ -7,13 +7,13 @@ inline bool projectileBlocked(const Map& map,int x,int y) {
  if(x<0||y<0||x>=map.width()||y>=map.height()) return true;
  const auto t=map.at(x,y).type;
  return t==TileType::Forest||t==TileType::Rock||t==TileType::Water;
+}
 inline int calculateSplashDamage(int baseDamage,float distanceSquared,float radius,float edgeRetention=0.45f) noexcept {
  if(baseDamage<=0||radius<=0.0f||distanceSquared<0.0f||distanceSquared>radius*radius)return 0;
  edgeRetention=std::clamp(edgeRetention,0.0f,1.0f);
  const float distance=std::sqrt(distanceSquared);
  const float scale=1.0f-(1.0f-edgeRetention)*(distance/radius);
  return std::max(1,int(float(baseDamage)*scale));
-}
 }
 inline bool hasProjectileLineOfSight(const Map& map,int x0,int y0,int x1,int y1) {
  const int dx=std::abs(x1-x0),sx=x0<x1?1:-1;
