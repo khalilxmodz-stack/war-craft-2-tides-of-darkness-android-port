@@ -22,6 +22,7 @@ An open-source, experimental native C++ port project focused on bringing RTS gam
 - Strategic AI regression tests for scouting intel, enemy contacts, tower combat, structure damage, technology upgrades, and faction economy isolation.
 - Town Hall worker production queue (75 gold per worker).
 - Barracks specialist queues: Soldier (100 gold / 50 wood), Archer (125 gold / 75 wood), Scout (90 gold / 35 wood), Siege (220 gold / 180 wood; requires a completed Tech Center).
+- The mobile bottom action bar adds dedicated Archer, Siege and Scout training slots after the existing research action; unit colors distinguish the three specialist classes.
 - Building placement costs, construction progress, and worker assignment.
 - CMake build and automated unit tests.
 
