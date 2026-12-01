@@ -103,7 +103,7 @@ void StrategicAI::manageBase(Map&m,UnitSystem&u,Economy&e,BuildingSystem&b){
  int workers=roleCount(u,1,UnitRole::Worker),soldiers=roleCount(u,1,UnitRole::Soldier)+roleCount(u,1,UnitRole::Archer)+roleCount(u,1,UnitRole::Siege)+roleCount(u,1,UnitRole::Scout);
  auto place=[&](BuildingType type,int x,int y){if(!m.isWalkable(x,y)||b.occupied(x,y))return false;bool builder=false;for(const auto&worker:u.units())if(worker.hp>0&&worker.team==1&&worker.role==UnitRole::Worker&&(worker.task==WorkerTask::Idle||worker.task==WorkerTask::Move)){builder=true;break;}if(!builder)return false;if(!b.place(x,y,type,m,e))return false;auto&v=b.mutableBuildings().back();v.team=1;b.assignBuilder(v.id,u.mutableUnits(),m);return true;};
  bool hallReady=false;for(const auto&v:b.buildings())if(v.hp>0&&v.team==1&&v.type==BuildingType::TownHall&&v.constructionProgress>=100)hallReady=true;if(!hallReady)return;
- int queuedW=0,queuedS=0;for(const auto&v:b.buildings())if(v.team==1){if(v.type==BuildingType::TownHall)queuedW+=v.queueCount;if(v.type==BuildingType::Barracks)queuedS+=v.queueCount;}
+ int queuedW=0,queuedS=0,queuedA=0,queuedSiege=0,queuedScout=0;for(const auto&v:b.buildings())if(v.team==1){if(v.type==BuildingType::TownHall)queuedW+=v.queueCount;if(v.type==BuildingType::Barracks)for(auto role:v.productionQueue){if(role==UnitRole::Soldier)++queuedS;else if(role==UnitRole::Archer)++queuedA;else if(role==UnitRole::Siege)++queuedSiege;else if(role==UnitRole::Scout)++queuedScout;}}
  int desiredWorkers=std::clamp(4+playerPower_/12,4,8);if(strategy_==AIStrategy::Recover)desiredWorkers=6;
  if(workers+queuedW<desiredWorkers)for(const auto&v:b.buildings())if(v.hp>0&&v.team==1&&v.type==BuildingType::TownHall&&v.constructionProgress>=100){b.trainUnit(v.id,UnitRole::Worker,e);break;}
  auto placeNear=[&](BuildingType type,int radius){for(int r=1;r<=radius;++r)for(int dx=-r;dx<=r;++dx)for(int dy=-r;dy<=r;++dy)if(std::abs(dx)==r||std::abs(dy)==r){int x=baseX_+dx,y=baseY_+dy;if(x>=0&&y>=0&&x<m.width()&&y<m.height()&&place(type,x,y))return true;}return false;};
@@ -118,9 +118,9 @@ void StrategicAI::manageBase(Map&m,UnitSystem&u,Economy&e,BuildingSystem&b){
  int archers=roleCount(u,1,UnitRole::Archer),siege=roleCount(u,1,UnitRole::Siege),scouts=roleCount(u,1,UnitRole::Scout);
  for(const auto&v:b.buildings())if(v.hp>0&&v.team==1&&v.type==BuildingType::Barracks&&v.constructionProgress>=100){
   if(soldiers+queuedS<std::clamp(5+playerPower_/8,5,12)){b.trainUnit(v.id,UnitRole::Soldier,e);break;}
-  if(archers<3){b.trainUnit(v.id,UnitRole::Archer,e);break;}
-  if(scouts<1){b.trainUnit(v.id,UnitRole::Scout,e);break;}
-  if(buildingCount(b,1,BuildingType::TechCenter)>0&&siege<2){b.trainUnit(v.id,UnitRole::Siege,e);break;}
+  if(archers+queuedA<3){b.trainUnit(v.id,UnitRole::Archer,e);break;}
+  if(scouts+queuedScout<1){b.trainUnit(v.id,UnitRole::Scout,e);break;}
+  if(buildingCount(b,1,BuildingType::TechCenter)>0&&siege+queuedSiege<2){b.trainUnit(v.id,UnitRole::Siege,e);break;}
  }
 }
 
