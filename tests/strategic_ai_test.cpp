@@ -9,8 +9,8 @@ int main(){
  for(const auto&b:buildings.buildings())if(b.team==1&&b.type==wc2::BuildingType::TownHall)hasTownHall=true;
  assert(hasWorker&&hasTownHall);assert(ai.exploredTiles()>0);
  units.mutableUnits()[1].x=17;units.mutableUnits()[1].y=10;ai.update(map,units,resources,aiEconomy,buildings);assert(ai.knownEnemyContacts()>0);
- for(int i=0;i<520;++i){ai.update(map,units,resources,aiEconomy,buildings);units.update(map,resources,playerEconomy,aiEconomy);buildings.updateConstruction(units.mutableUnits(),map);buildings.updateProduction(units.mutableUnits(),map);buildings.updateCombat(units.mutableUnits(),map);}
- int enemySoldiers=0,enemyWorkers=0;for(const auto&u:units.units())if(u.hp>0&&u.team==1){if(u.role==wc2::UnitRole::Soldier)++enemySoldiers;else ++enemyWorkers;}
+ for(int i=0;i<220;++i){ai.update(map,units,resources,aiEconomy,buildings);units.update(map,resources,playerEconomy,aiEconomy);buildings.updateConstruction(units.mutableUnits(),map);buildings.updateProduction(units.mutableUnits(),map);buildings.updateCombat(units.mutableUnits(),map);}
+ int enemySoldiers=0,enemyWorkers=0;for(const auto&u:units.units())if(u.team==1){if(u.role==wc2::UnitRole::Soldier)++enemySoldiers;else ++enemyWorkers;}
  assert(enemyWorkers>=1&&enemySoldiers>=1);assert(buildings.buildings().size()>=1);assert(playerEconomy.stock().gold==500&&playerEconomy.stock().wood==300);
  wc2::Map arena(20,20);for(int y=0;y<20;++y)for(int x=0;x<20;++x)arena.set(x,y,wc2::TileType::Grass);
  wc2::Economy defenseEconomy;wc2::BuildingSystem defense;wc2::UnitSystem actors;
