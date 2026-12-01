@@ -1,4 +1,5 @@
 #include "engine/BuildingSystem.h"
+#include "engine/ProjectileGeometry.h"
 #include <algorithm>
 #include <array>
 #include <queue>
@@ -52,8 +53,50 @@ bool BuildingSystem::updateProduction(std::vector<Unit>&units,Map&map){
  if(!spawned.empty())units.insert(units.end(),spawned.begin(),spawned.end());return changed;
 }
 bool BuildingSystem::updateCombat(std::vector<Unit>&units,Map&map){
- bool changed=false;for(auto&u:units)if(u.hp>0&&u.task==WorkerTask::AttackBuilding){auto target=std::find_if(buildings_.begin(),buildings_.end(),[&](const Building&v){return v.id==u.attackTargetId&&v.hp>0&&v.team!=u.team;});if(target==buildings_.end()){u.task=WorkerTask::Idle;u.attackTargetId=-1;continue;}if(std::abs(u.x-target->x)+std::abs(u.y-target->y)<=u.range&&u.cooldown<=0){int damage=u.role==UnitRole::Siege?(u.attack+2)*2:u.attack+2;target->hp=std::max(0,target->hp-damage);u.cooldown=12;changed=true;if(target->hp==0){map.set(target->x,target->y,TileType::Grass);u.task=WorkerTask::Idle;u.attackTargetId=-1;}}}
- for(auto&b:buildings_)if(b.hp>0&&b.type==BuildingType::GuardTower&&b.constructionProgress>=100){if(b.cooldown>0){--b.cooldown;continue;}Unit*target=nullptr;int best=6;for(auto&u:units)if(u.hp>0&&u.team!=b.team){int d=std::abs(u.x-b.x)+std::abs(u.y-b.y);if(d<=best){best=d;target=&u;}}if(target){target->hp=std::max(0,target->hp-(18+techLevel(b.team)*2));b.cooldown=18;changed=true;}}return changed;
+ bool changed=false;
+ // Siege engines and other units fire physical shots at structures only with a clear firing lane.
+ for(auto&u:units)if(u.hp>0&&u.task==WorkerTask::AttackBuilding){
+  auto target=std::find_if(buildings_.begin(),buildings_.end(),[&](const Building&v){return v.id==u.attackTargetId&&v.hp>0&&v.team!=u.team;});
+  if(target==buildings_.end()){u.task=WorkerTask::Idle;u.attackTargetId=-1;continue;}
+  int distance=std::abs(u.x-target->x)+std::abs(u.y-target->y);
+  if(distance<=u.range&&u.cooldown<=0&&hasProjectileLineOfSight(map,u.x,u.y,target->x,target->y)){
+   int damage=u.role==UnitRole::Siege?(u.attack+2)*2:u.attack+2;
+   projectiles_.push_back({float(u.x),float(u.y),float(target->x),float(target->y),u.role==UnitRole::Siege?0.18f:0.32f,u.id,target->id,damage,u.team,true});
+   u.cooldown=u.role==UnitRole::Siege?28:16;changed=true;
+  }
+ }
+ // Guard towers use the same projectile and obstruction rules as mobile ranged units.
+ for(auto&b:buildings_)if(b.hp>0&&b.type==BuildingType::GuardTower&&b.constructionProgress>=100){
+  if(b.cooldown>0){--b.cooldown;continue;}
+  Unit*target=nullptr;int best=7;
+  for(auto&u:units)if(u.hp>0&&u.team!=b.team){
+   int d=std::abs(u.x-b.x)+std::abs(u.y-b.y);
+   if(d<best&&hasProjectileLineOfSight(map,b.x,b.y,u.x,u.y)){best=d;target=&u;}
+  }
+  if(target){projectiles_.push_back({float(b.x),float(b.y),float(target->x),float(target->y),0.38f,b.id,target->id,18+techLevel(b.team)*2,b.team,false});b.cooldown=18;changed=true;}
+ }
+ // Advance, collide with terrain, then resolve damage only if the intended target is still present.
+ for(std::size_t i=0;i<projectiles_.size();){
+  auto&p=projectiles_[i];float dx=p.targetX-p.x,dy=p.targetY-p.y;
+  float distance=std::sqrt(dx*dx+dy*dy);float nx=p.x,ny=p.y;
+  if(distance>0.0001f){float step=std::min(p.speed,distance);nx+=dx/distance*step;ny+=dy/distance*step;}
+  if(!projectileSegmentClear(map,p.x,p.y,nx,ny)){projectiles_.erase(projectiles_.begin()+static_cast<std::ptrdiff_t>(i));continue;}
+  p.x=nx;p.y=ny;
+  if(distance<=p.speed+0.0001f){
+   if(p.targetsBuilding){
+    auto target=std::find_if(buildings_.begin(),buildings_.end(),[&](const Building&v){return v.id==p.targetId&&v.hp>0&&v.team!=p.team;});
+    if(target!=buildings_.end()&&std::abs(target->x-p.targetX)<=0.6f&&std::abs(target->y-p.targetY)<=0.6f){
+     target->hp=std::max(0,target->hp-p.damage);changed=true;
+     if(target->hp==0){map.set(target->x,target->y,TileType::Grass);for(auto&u:units)if(u.task==WorkerTask::AttackBuilding&&u.attackTargetId==target->id){u.task=WorkerTask::Idle;u.attackTargetId=-1;}}
+    }
+   }else{
+    for(auto&victim:units)if(victim.id==p.targetId&&victim.hp>0&&victim.team!=p.team&&std::abs(victim.x-p.targetX)<=1&&std::abs(victim.y-p.targetY)<=1){victim.hp=std::max(0,victim.hp-p.damage);changed=true;break;}
+   }
+   projectiles_.erase(projectiles_.begin()+static_cast<std::ptrdiff_t>(i));continue;
+  }
+  ++i;
+ }
+ return changed;
 }
 bool BuildingSystem::researchUpgrade(int team,std::vector<Unit>&units,Economy&e){if(team<0||team>1)return false;bool ready=false;for(const auto&b:buildings_)if(b.hp>0&&b.team==team&&b.type==BuildingType::TechCenter&&b.constructionProgress>=100)ready=true;if(!ready||techLevels_[team]>=4||!e.spend(180+techLevels_[team]*80,140+techLevels_[team]*50))return false;++techLevels_[team];for(auto&u:units)if(u.hp>0&&u.team==team){u.maxHp+=10;u.hp=std::min(u.maxHp,u.hp+10);u.attack+=2;}return true;}
 int BuildingSystem::techLevel(int team)const noexcept{return team>=0&&team<2?techLevels_[team]:1;}
