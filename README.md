@@ -1,5 +1,13 @@
 # Warcraft II: Tides of Darkness — Android/Native Port
 
+## Android crash diagnostics
+
+The launcher records Java crashes, SDL activity/library-loading milestones, device and Android-version details, and previous-process exit information supplied by Android. On Android 12 and newer, the system may also provide a native-crash tombstone trace. The log is kept in the app's media directory as:
+
+`Internal storage/Android/media/org.warcraft2.prototype/warcraft2_diagnostics.txt`
+
+After an interrupted game session, the launcher stays on its setup screen instead of immediately relaunching the game. Tap **EXPORT DIAGNOSTIC LOG**, choose a location such as Downloads, then attach `warcraft2_diagnostics.txt` to a message. No broad storage permission is requested.
+
 ## Android first launch: select your game folder
 
 On the first launch of this version, Warcraft II opens a **SELECT FOLDER** setup screen. Choose the folder that directly contains:

@@ -19,7 +19,7 @@
         </activity>
 
         <activity
-            android:name="org.libsdl.app.SDLActivity"
+            android:name="org.warcraft2.prototype.WarcraftSDLActivity"
             android:label="Warcraft II"
             android:screenOrientation="landscape"
             android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|uiMode|keyboard|navigation"

@@ -14,8 +14,6 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import org.libsdl.app.SDLActivity;
-
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -34,27 +32,38 @@ import java.util.Set;
  */
 public final class GameLauncherActivity extends Activity {
     private static final int REQUEST_WARCRAFT_FOLDER = 2401;
+    private static final int REQUEST_EXPORT_DIAGNOSTICS = 2402;
     private static final String STAGING_DIRECTORY = ".warcraft2-import-staging";
     private static final String BACKUP_DIRECTORY = ".warcraft2-import-previous";
 
     private TextView statusText;
     private Button selectFolderButton;
+    private Button exportLogButton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        CrashDiagnostics.initialize(this);
+        CrashDiagnostics.capturePreviousExit(this);
+
+        boolean interruptedSession = CrashDiagnostics.wasGameSessionActive(this);
+        if (interruptedSession) {
+            CrashDiagnostics.log("Detected a previous game session that did not shut down cleanly.");
+            CrashDiagnostics.setGameSessionActive(this, false);
+        }
+
         boolean folderWasSelected = getSharedPreferences("warcraft2_setup", MODE_PRIVATE)
             .getBoolean("folder_selected", false);
-        if (folderWasSelected && hasUsableAssets()) {
+        if (!interruptedSession && folderWasSelected && hasUsableAssets()) {
             launchGame();
             return;
         }
 
-        showSetupScreen();
+        showSetupScreen(interruptedSession);
     }
 
-    private void showSetupScreen() {
+    private void showSetupScreen(final boolean interruptedSession) {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
@@ -76,11 +85,12 @@ public final class GameLauncherActivity extends Activity {
         subtitle.setPadding(0, dp(8), 0, dp(20));
 
         TextView explanation = new TextView(this);
-        explanation.setText(
-            "Select the Warcraft II folder that contains these two folders:\n\n" +
-            "sprites/\n" +
-            "tiles/\n\n" +
-            "The game will copy its W2SP graphics and remember them on this device."
+        explanation.setText(interruptedSession
+            ? "The previous game session ended unexpectedly. Export the diagnostic log and send it so the crash can be identified."
+            : "Select the Warcraft II folder that contains these two folders:\n\n" +
+              "sprites/\n" +
+              "tiles/\n\n" +
+              "The game will copy its W2SP graphics and remember them on this device."
         );
         explanation.setTextColor(Color.rgb(220, 226, 235));
         explanation.setTextSize(16);
@@ -89,7 +99,7 @@ public final class GameLauncherActivity extends Activity {
         explanation.setPadding(0, 0, 0, dp(24));
 
         selectFolderButton = new Button(this);
-        selectFolderButton.setText("SELECT FOLDER");
+        selectFolderButton.setText(interruptedSession ? "TRY AGAIN" : "SELECT FOLDER");
         selectFolderButton.setTextSize(16);
         selectFolderButton.setAllCaps(false);
         selectFolderButton.setTextColor(Color.WHITE);
@@ -99,12 +109,33 @@ public final class GameLauncherActivity extends Activity {
         selectFolderButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                openFolderPicker();
+                if (interruptedSession && hasUsableAssets()) {
+                    launchGame();
+                } else {
+                    openFolderPicker();
+                }
+            }
+        });
+
+        exportLogButton = new Button(this);
+        exportLogButton.setText("EXPORT DIAGNOSTIC LOG");
+        exportLogButton.setTextSize(14);
+        exportLogButton.setAllCaps(false);
+        exportLogButton.setTextColor(Color.WHITE);
+        exportLogButton.setBackgroundTintList(
+            ColorStateList.valueOf(Color.rgb(67, 88, 112))
+        );
+        exportLogButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                exportDiagnosticLog();
             }
         });
 
         statusText = new TextView(this);
-        statusText.setText("Choose your game data folder to continue.");
+        statusText.setText(interruptedSession
+            ? "A previous launch did not finish normally. Export the log before trying again."
+            : "Choose your game data folder to continue.");
         statusText.setTextColor(Color.rgb(175, 190, 208));
         statusText.setTextSize(13);
         statusText.setGravity(Gravity.CENTER);
@@ -122,6 +153,11 @@ public final class GameLauncherActivity extends Activity {
         root.addView(selectFolderButton, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(54)
         ));
+        LinearLayout.LayoutParams exportParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(50)
+        );
+        exportParams.topMargin = dp(10);
+        root.addView(exportLogButton, exportParams);
         root.addView(statusText, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ));
@@ -130,6 +166,7 @@ public final class GameLauncherActivity extends Activity {
     }
 
     private void openFolderPicker() {
+        CrashDiagnostics.log("Opening Android game-data folder picker.");
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
@@ -140,9 +177,38 @@ public final class GameLauncherActivity extends Activity {
         }
     }
 
+    private void exportDiagnosticLog() {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("text/plain");
+        intent.putExtra(Intent.EXTRA_TITLE, "warcraft2_diagnostics.txt");
+        try {
+            startActivityForResult(intent, REQUEST_EXPORT_DIAGNOSTICS);
+        } catch (Exception exception) {
+            CrashDiagnostics.logException("Could not open the diagnostic export picker", exception);
+            statusText.setText("Could not open the save dialog: " + exception.getMessage());
+        }
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == REQUEST_EXPORT_DIAGNOSTICS) {
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+                statusText.setText("Diagnostic export was cancelled.");
+                return;
+            }
+            try {
+                CrashDiagnostics.exportTo(this, data.getData());
+                statusText.setText("Diagnostic log saved. Attach warcraft2_diagnostics.txt in ChatGPT.");
+                CrashDiagnostics.log("Diagnostic log exported by the user.");
+            } catch (IOException exception) {
+                CrashDiagnostics.logException("Diagnostic log export failed", exception);
+                statusText.setText("Could not save the diagnostic log: " + exception.getMessage());
+            }
+            return;
+        }
 
         if (requestCode != REQUEST_WARCRAFT_FOLDER) {
             return;
@@ -154,6 +220,7 @@ public final class GameLauncherActivity extends Activity {
         }
 
         Uri treeUri = data.getData();
+        CrashDiagnostics.log("Game data folder selected. Starting asset import.");
         int grantFlags = data.getFlags() &
             (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
 
@@ -174,6 +241,7 @@ public final class GameLauncherActivity extends Activity {
             @Override
             public void run() {
                 try {
+                    CrashDiagnostics.log("Asset import worker started.");
                     File mediaBase = getMediaBaseDirectory();
                     File staging = new File(mediaBase, STAGING_DIRECTORY);
                     File target = new File(mediaBase, "Warcraft2");
@@ -223,6 +291,7 @@ public final class GameLauncherActivity extends Activity {
                         .edit()
                         .putBoolean("folder_selected", true)
                         .apply();
+                    CrashDiagnostics.log("Asset import completed. W2SP files copied: " + stats.w2spFiles);
 
                     runOnUiThread(new Runnable() {
                         @Override
@@ -232,6 +301,7 @@ public final class GameLauncherActivity extends Activity {
                         }
                     });
                 } catch (final Exception exception) {
+                    CrashDiagnostics.logException("Asset import failed", exception);
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
@@ -434,12 +504,29 @@ public final class GameLauncherActivity extends Activity {
     }
 
     private void showError(String message) {
+        CrashDiagnostics.log("Launcher error: " + message);
+        if (statusText == null) {
+            showSetupScreen(true);
+        }
         statusText.setText(message + "\n\nCheck that the selected folder contains sprites/ and tiles/, then try again.");
     }
 
     private void launchGame() {
-        startActivity(new Intent(this, SDLActivity.class));
-        finish();
+        if (!hasUsableAssets()) {
+            showError("The imported game graphics are missing or incomplete.");
+            return;
+        }
+
+        CrashDiagnostics.log("Launching SDL game activity.");
+        CrashDiagnostics.setGameSessionActive(this, true);
+        try {
+            startActivity(new Intent(this, WarcraftSDLActivity.class));
+            finish();
+        } catch (RuntimeException exception) {
+            CrashDiagnostics.setGameSessionActive(this, false);
+            CrashDiagnostics.logException("Could not start the SDL game activity", exception);
+            showError("Could not start Warcraft II: " + exception.getMessage());
+        }
     }
 
     private int dp(int value) {
