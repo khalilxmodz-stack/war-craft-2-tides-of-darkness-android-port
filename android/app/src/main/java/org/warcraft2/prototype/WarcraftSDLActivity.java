@@ -46,6 +46,13 @@ public final class WarcraftSDLActivity extends SDLActivity {
 
     @Override
     protected void main() {
+        // Record the exact library and native symbol passed to SDL's dispatcher.
+        // This distinguishes a missing/unresolved SDL_main symbol from an early
+        // return inside the game engine's C++ main function.
+        String mainLibrary = getMainSharedObject();
+        String mainFunction = getMainFunction();
+        CrashDiagnostics.log("SDL native dispatch configuration: library=" +
+            String.valueOf(mainLibrary) + ", function=" + String.valueOf(mainFunction));
         CrashDiagnostics.log("SDL native main entrypoint entered.");
         try {
             super.main();
