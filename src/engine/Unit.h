@@ -2,7 +2,8 @@
 #include <vector>
 #include <utility>
 namespace wc2 {
-enum class UnitRole { Worker, Soldier };
+enum class UnitRole { Worker, Soldier, Archer, Siege, Scout };
+inline bool isCombatRole(UnitRole r) noexcept { return r==UnitRole::Soldier||r==UnitRole::Archer||r==UnitRole::Siege||r==UnitRole::Scout; }
 enum class WorkerTask { Idle, Move, Attack, GatherWood, GatherGold, Build, AttackBuilding, Scout, Retreat };
 struct Unit {
  int id{}; int x{},y{}; int targetX{},targetY{}; bool selected{}; bool moving{};
