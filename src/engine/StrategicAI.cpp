@@ -223,8 +223,9 @@ void StrategicAI::manageArmy(Map&m,UnitSystem&u,BuildingSystem&b){
   Contact*contact=findTarget(alternate);if(!contact)return false;
   planTargetId_=contact->id;planTargetBuilding_=contact->building;planTargetX_=contact->x;planTargetY_=contact->y;
   planStartTargetHp_=planLastTargetHp_=contact->building?0:100;
-  if(contact->building)for(const auto&v:b.buildings())if(v.id==contact->id){planStartTargetHp_=planLastTargetHp_=v.hp;break;}
-  else if(Unit*t=byId(u,contact->id))planStartTargetHp_=planLastTargetHp_=t->hp;
+  if(contact->building){
+   for(const auto&v:b.buildings())if(v.id==contact->id){planStartTargetHp_=planLastTargetHp_=v.hp;break;}
+  }else if(Unit*t=byId(u,contact->id)){planStartTargetHp_=planLastTargetHp_=t->hp;}
   return true;
  };
  auto issueObjective=[&](Unit&unit){
@@ -239,7 +240,7 @@ void StrategicAI::manageArmy(Map&m,UnitSystem&u,BuildingSystem&b){
   return issueAttack(u,unit.id,planTargetId_,m);
  };
  auto rally=[&](Unit&unit,int slot,bool retreat){
-  int radius=retreat?2:5;
+  int radius=retreat?2:4;
   int tx=std::clamp(bx+(slot%3-1)*radius,1,m.width()-2);
   int ty=std::clamp(by+(slot/3+1)*radius,1,m.height()-2);
   if(!m.isWalkable(tx,ty)||b.occupied(tx,ty)){tx=bx;ty=std::clamp(by+1,1,m.height()-2);}
