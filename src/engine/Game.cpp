@@ -1,5 +1,6 @@
 #include "engine/Game.h"
 #include "engine/Diagnostics.h"
+#include "engine/AudioSystem.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -96,7 +97,7 @@ void debugText(SDL_Renderer*renderer,float x,float y,const char*value,SDL_Color 
 }
 bool Game::initialize(){
  wc2Diagnostic("Game::initialize: starting explicit OpenGL ES 2 renderer test.");
- if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){
+ if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS|SDL_INIT_AUDIO)){
   const char*error=SDL_GetError();
   wc2Diagnostic((std::string("SDL_Init failed: ")+(error&&*error?error:"(empty)")).c_str());
   return false;
@@ -154,7 +155,8 @@ bool Game::initialize(){
  bool graphicsLoaded=!mediaRoot.empty()&&sprites_.load(renderer_,mediaRoot);
  if(!graphicsLoaded)graphicsLoaded=!privateRoot.empty()&&sprites_.load(renderer_,privateRoot);
  if(!graphicsLoaded)graphicsLoaded=sprites_.load(renderer_,"warcraft2");
- if(graphicsLoaded)setStatus("Warcraft II graphics loaded");
+ audio_.initialize(!mediaRoot.empty()?mediaRoot:privateRoot);
+ if(graphicsLoaded)setStatus("Warcraft II graphics and audio loaded");
  else setStatus("Textures missing: copy W2SP files to Android/media/org.warcraft2.prototype/Warcraft2");
  return true;
 }
@@ -199,7 +201,7 @@ void Game::issueContextOrder(int tx,int ty){
  for(std::size_t i=0;i<all.size();++i)all[i].selected=original[i]&&(!resource||all[i].role!=UnitRole::Worker);
  if(units_.selectedCount()>0)units_.orderMoveSelected(tx,ty,map_);
  for(std::size_t i=0;i<all.size()&&i<original.size();++i)all[i].selected=original[i];
- setStatus(resource?"Workers gather; combat units move to the area":"Group movement order issued");
+ setStatus(resource?"Workers gather; combat units move to the area":"Group movement order issued");audio_.playEffect();
 }
 void Game::handleTap(float px,float py,bool right){
  int w=0,h=0;if(renderer_)SDL_GetRenderOutputSize(renderer_,&w,&h);
@@ -216,9 +218,12 @@ void Game::handleTap(float px,float py,bool right){
    return;
   }
  }
- const int slotWidth=std::max(18,std::min(44,(w-16)/18));
- if(py>=h-54&&px>=8&&px<8+slotWidth*18){
-  const int slot=int((px-8)/slotWidth);
+ const int slotWidth=std::max(24,(w-16)/6);
+ if(py>=h-116&&px>=8&&px<8+slotWidth*6){
+  const int row=std::clamp(int((py-(h-112))/34),0,2);
+  const int visualSlot=row*6+std::clamp(int((px-8)/slotWidth),0,5);
+  static constexpr int commandSlots[18]={0,1,2,3,6,7,8,9,4,5,10,11,12,13,14,15,16,17};
+  const int slot=commandSlots[visualSlot];
   if(slot>=13&&slot<=16){int group=slot-13;if(savedGroups_[group].empty()){for(const auto&u:units_.units())if(u.hp>0&&u.team==0&&u.selected)savedGroups_[group].push_back(u.id);char msg[80];std::snprintf(msg,sizeof(msg),"Saved selection to G%d",group+1);setStatus(msg);}else{units_.clearSelection();for(auto&u:units_.mutableUnits())if(u.hp>0&&u.team==0&&std::find(savedGroups_[group].begin(),savedGroups_[group].end(),u.id)!=savedGroups_[group].end())u.selected=true;char msg[80];std::snprintf(msg,sizeof(msg),"Selected G%d",group+1);setStatus(msg);}return;}if(slot==17){formationMode_=(formationMode_+1)%3;const char*names[]={"LINE","COLUMN","WEDGE"};setStatus(names[formationMode_]);return;}switch(slot){
    case 0:commandMode_=0;buildMode_=false;setStatus("Selection mode: tap a unit or drag a selection box");break;
    case 1:commandMode_=1;buildMode_=false;setStatus("Attack-move: tap a destination or enemy");break;
@@ -242,25 +247,25 @@ void Game::handleTap(float px,float py,bool right){
  if(buildMode_){
   if(buildings_.place(tx,ty,buildingChoice_,map_,economy_)){
    buildMode_=false;const int id=buildings_.buildings().back().id;
-   buildings_.assignBuilder(id,units_.mutableUnits(),map_);setStatus("Building placed; worker assigned when available");
+   buildings_.assignBuilder(id,units_.mutableUnits(),map_);setStatus("Building placed; worker assigned when available");audio_.playEffect();
   }else setStatus("Cannot build here: blocked tile or insufficient resources");
   return;
  }
  Unit*target=units_.at(tx,ty);
  if(target&&target->team!=0&&units_.selectedCount()>0){
-  if(units_.orderAttackSelected(target->id,map_))setStatus("Selected combat units attacking target");
+  if(units_.orderAttackSelected(target->id,map_))setStatus("Selected combat units attacking target");audio_.playEffect();
   else setStatus("No combat units in selection");
   return;
  }
  if(target&&target->team==0){
   units_.selectAt(tx,ty);selectedBuildingId_=-1;
-  setStatus("Friendly unit selected");return;
+  setStatus("Friendly unit selected");audio_.playEffect();return;
  }
  for(const auto&building:buildings_.buildings())if(building.hp>0&&building.x==tx&&building.y==ty){
   selectedBuildingId_=building.team==0?building.id:-1;units_.clearSelection();
   setStatus(building.team==0?"Building selected - production panel opened":"Enemy building");return;
  }
- if(units_.selectedCount()>0&&!right&&commandMode_==0&&!target&&units_.selectedCount()>1&&units_.orderFormationSelected(tx,ty,formationMode_,map_)){setStatus("Formation movement order issued");return;}if(units_.selectedCount()>0&&(right||commandMode_==1||!target)){
+ if(units_.selectedCount()>0&&!right&&commandMode_==0&&!target&&units_.selectedCount()>1&&units_.orderFormationSelected(tx,ty,formationMode_,map_)){setStatus("Formation movement order issued");audio_.playEffect();return;}if(units_.selectedCount()>0&&(right||commandMode_==1||!target)){
   issueContextOrder(tx,ty);return;
  }
  if(right)setStatus("Select friendly units before issuing an order");
@@ -302,7 +307,7 @@ void Game::run(){
     else if(event.button.button==SDL_BUTTON_LEFT){
      mousePressed_=true;mouseMoved_=false;mouseStartX_=mouseLastX_=event.button.x;mouseStartY_=mouseLastY_=event.button.y;
      int rw=0,rh=0;SDL_GetRenderOutputSize(renderer_,&rw,&rh);
-     mouseOnMap_=event.button.y<rh-54&&!(event.button.x>=std::max(8,rw-202)&&event.button.y<158);
+     mouseOnMap_=event.button.y<rh-116&&!(event.button.x>=std::max(8,rw-202)&&event.button.y<158);
     }
    }else if(event.type==SDL_EVENT_MOUSE_MOTION){
     if(middleDragging_){
@@ -338,8 +343,17 @@ void Game::run(){
      }else if(touchCount_==2){
       const float dx=touchX_[1]-touchX_[0],dy=touchY_[1]-touchY_[0];
       const float distance=std::sqrt(dx*dx+dy*dy),midX=(touchX_[0]+touchX_[1])*0.5f,midY=(touchY_[0]+touchY_[1])*0.5f;
-      cameraX_-=int((midX-pinchMidX_)*map_.width()*0.65f);cameraY_-=int((midY-pinchMidY_)*map_.height()*0.65f);
-      zoom_=std::clamp(zoom_+(distance-pinchDistance_)*1.6f,0.5f,2.5f);
+      int rw=0,rh=0;SDL_GetRenderOutputSize(renderer_,&rw,&rh);
+      const float focusX=midX*rw,focusY=midY*rh;
+      const float oldTile=float(std::max(1,tileSize_));
+      const float worldX=float(cameraX_)+focusX/oldTile;
+      const float worldY=float(cameraY_)+focusY/oldTile;
+      cameraX_-=int((midX-pinchMidX_)*rw/oldTile);
+      cameraY_-=int((midY-pinchMidY_)*rh/oldTile);
+      if(pinchDistance_>0.0001f)zoom_=std::clamp(zoom_*(distance/pinchDistance_),0.5f,2.5f);
+      const int newTile=std::clamp(int(std::min(rw/24,rh/18)*zoom_),8,64);
+      cameraX_=int(std::floor(worldX-focusX/std::max(1,newTile)));
+      cameraY_=int(std::floor(worldY-focusY/std::max(1,newTile)));
       pinchDistance_=distance;pinchMidX_=midX;pinchMidY_=midY;
      }
     }
@@ -408,7 +422,9 @@ void Game::render(){
   SDL_Color color=unit.team==1?SDL_Color{190,45,45,255}:roleColor(unit.role);
   const char* spriteKey=unitSpriteKey(unit.role,unit.team);
   const std::size_t frames=spriteKey?sprites_.spriteFrameCount(spriteKey):0;
-  const std::size_t frame=frames>1?static_cast<std::size_t>((SDL_GetTicks()/180)%frames):0;
+  const bool activeAnimation=unit.moving||unit.cooldown>0||unit.task==WorkerTask::Attack||unit.task==WorkerTask::AttackBuilding;
+  const std::size_t frame=frames>1&&activeAnimation
+   ?static_cast<std::size_t>((SDL_GetTicks()/180)%frames):0;
   const float centerX=(float(unit.x-cameraX_)+0.5f)*tileSize_;
   const float centerY=(float(unit.y-cameraY_)+0.5f)*tileSize_;
   const bool textured=spriteKey&&sprites_.drawSprite(renderer_,spriteKey,frame,centerX,centerY,float(tileSize_)/64.0f);
@@ -439,16 +455,20 @@ void Game::render(){
  const auto stock=economy_.stock();char text[96];
  std::snprintf(text,sizeof(text),"GOLD %d    WOOD %d",stock.gold,stock.wood);debugText(renderer_,16,16,text);
  std::snprintf(text,sizeof(text),"UNITS %d   MODE %s",units_.selectedCount(),commandMode_==1?"ATTACK-MOVE":"SELECT");debugText(renderer_,16,31,text,{190,210,225,255});
- const int slotWidth=std::max(18,std::min(44,(w-16)/13));
- SDL_SetRenderDrawColor(renderer_,24,30,42,245);SDL_FRect commandPanel{8,float(h-52),float(slotWidth*18),46};SDL_RenderFillRect(renderer_,&commandPanel);
- static const char*labels[]={"SEL","ATK","FARM","BARR","SOL","WORK","TWR","WALL","TECH","UP","ARC","SIE","SC","G1","G2","G3","G4","FORM"};
+ const int slotWidth=std::max(24,(w-16)/6);
+ SDL_SetRenderDrawColor(renderer_,18,24,35,245);SDL_FRect commandPanel{8,float(h-116),float(slotWidth*6),110};SDL_RenderFillRect(renderer_,&commandPanel);
+ static const char*labels[]={"SELECT","ATTACK","FARM","BARRACK","TOWER","WALL","TECH","UPGRADE","SOLDIER","WORKER","ARCHER","SIEGE","SCOUT","GROUP 1","GROUP 2","GROUP 3","GROUP 4","FORM"};
+ static constexpr int visualToCommand[18]={0,1,2,3,6,7,8,9,4,5,10,11,12,13,14,15,16,17};
  static const SDL_Color buttonColors[]={{65,125,210,255},{175,75,45,255},{190,145,40,255},{160,80,50,255},{90,90,180,255},{80,140,150,255},{190,100,35,255},{120,120,120,255},{80,120,190,255},{180,160,45,255},{50,150,210,255},{170,75,45,255},{70,180,150,255},{75,95,150,255},{75,95,150,255},{75,95,150,255},{75,95,150,255},{145,75,145,255}};
- for(int i=0;i<18;++i){
+ for(int visual=0;visual<18;++visual){
+  const int i=visualToCommand[visual],col=visual%6,row=visual/6;
   SDL_SetRenderDrawColor(renderer_,buttonColors[i].r,buttonColors[i].g,buttonColors[i].b,255);
-  SDL_FRect button{float(8+i*slotWidth+2),float(h-47),float(slotWidth-4),36};SDL_RenderFillRect(renderer_,&button);
-  debugText(renderer_,button.x+3,button.y+14,labels[i]);
+  SDL_FRect button{float(8+col*slotWidth+2),float(h-112+row*34),float(slotWidth-4),30};SDL_RenderFillRect(renderer_,&button);
+  SDL_SetRenderDrawColor(renderer_,255,255,255,80);SDL_RenderRect(renderer_,&button);
+  debugText(renderer_,button.x+3,button.y+11,labels[i]);
   const bool active=(i==0&&commandMode_==0&&!buildMode_)||(i==1&&commandMode_==1)||(i==2&&buildMode_&&buildingChoice_==BuildingType::Farm)||(i==3&&buildMode_&&buildingChoice_==BuildingType::Barracks)||(i==6&&buildMode_&&buildingChoice_==BuildingType::GuardTower)||(i==7&&buildMode_&&buildingChoice_==BuildingType::Wall)||(i==8&&buildMode_&&buildingChoice_==BuildingType::TechCenter);
-  if(active){SDL_SetRenderDrawColor(renderer_,255,255,255,255);SDL_RenderRect(renderer_,&button);}if(i>=13&&i<=16&&!savedGroups_[i-13].empty()){SDL_SetRenderDrawColor(renderer_,120,220,160,255);SDL_RenderRect(renderer_,&button);}
+  if(active){SDL_SetRenderDrawColor(renderer_,255,255,255,255);SDL_RenderRect(renderer_,&button);}
+  if(i>=13&&i<=16&&!savedGroups_[i-13].empty()){SDL_SetRenderDrawColor(renderer_,120,220,160,255);SDL_RenderRect(renderer_,&button);}
  }
  if(selectedBuildingId_>=0){
   for(const auto&building:buildings_.buildings())if(building.id==selectedBuildingId_&&building.team==0&&building.hp>0){
@@ -472,12 +492,13 @@ void Game::render(){
   }
  }
  if(statusTicks_>0&&!statusMessage_.empty()){
-  SDL_SetRenderDrawColor(renderer_,20,25,34,225);SDL_FRect status{8,float(h-76),float(std::min(w-16,480)),18};SDL_RenderFillRect(renderer_,&status);
-  debugText(renderer_,14,float(h-72),statusMessage_.c_str(),{245,235,180,255});
+  SDL_SetRenderDrawColor(renderer_,20,25,34,225);SDL_FRect status{8,float(h-138),float(std::min(w-16,480)),18};SDL_RenderFillRect(renderer_,&status);
+  debugText(renderer_,14,float(h-134),statusMessage_.c_str(),{245,235,180,255});
  }
  SDL_RenderPresent(renderer_);
 }
 void Game::shutdown(){
+ audio_.shutdown();
  sprites_.shutdown();
  if(renderer_){SDL_DestroyRenderer(renderer_);renderer_=nullptr;}
  if(window_){SDL_DestroyWindow(window_);window_=nullptr;}

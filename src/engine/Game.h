@@ -2,6 +2,7 @@
 #include "engine/Map.h"
 #include "engine/FogOfWar.h"
 #include "engine/SpriteAssets.h"
+#include "engine/AudioSystem.h"
 #include "engine/UnitSystem.h"
 #include "engine/Economy.h"
 #include "engine/ResourceSystem.h"
@@ -29,6 +30,7 @@ private:
  Map map_{64,48};
  FogOfWar fog_{64,48};
  SpriteAssets sprites_;
+ AudioSystem audio_;
  UnitSystem units_;
  Economy economy_;
  Economy aiEconomy_;
