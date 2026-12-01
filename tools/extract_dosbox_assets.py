@@ -167,17 +167,24 @@ def decode_grp(data: bytes) -> tuple[int, int, list[tuple[int, int, int, int, by
         if encoded_offset & 0x80000000:
             width += 256
         data_offset = encoded_offset & 0x7FFFFFFF
-        rows = data_offset - 6
         if width <= 0 or height <= 0 or width > canvas_width or height > canvas_height:
             raise ValueError("GRP frame has invalid dimensions")
-        if rows < 6 + count * 8 or rows + height * 2 > len(data):
+
+        # Archive variants differ in whether frame offsets include the 6-byte
+        # GRP header. Validate both bases instead of rejecting the whole archive.
+        minimum_table = 6 + count * 8
+        rows = next((base for base in (data_offset - 6, data_offset)
+                     if base >= minimum_table and base + height * 2 <= len(data)), None)
+        if rows is None:
             raise ValueError("GRP frame scanline table is out of range")
 
         pixels = bytearray([255]) * (width * height)
         for y in range(height):
             relative = struct.unpack_from("<H", data, rows + y * 2)[0]
             cursor = rows + relative
-            if cursor < rows or cursor >= len(data):
+            if cursor < rows + height * 2 or cursor >= len(data):
+                cursor = data_offset + relative
+            if cursor < 0 or cursor >= len(data):
                 raise ValueError("GRP scanline offset is out of range")
             x = 0
             while x < width:
