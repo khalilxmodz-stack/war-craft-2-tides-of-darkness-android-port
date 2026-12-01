@@ -95,27 +95,43 @@ void debugText(SDL_Renderer*renderer,float x,float y,const char*value,SDL_Color 
 }
 }
 bool Game::initialize(){
- wc2Diagnostic("Game::initialize: calling SDL_Init.");
+ wc2Diagnostic("Game::initialize: starting explicit OpenGL ES 2 renderer test.");
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){
   const char*error=SDL_GetError();
-  wc2Diagnostic((std::string("SDL_Init failed: ")+(error?error:"unknown")).c_str());
+  wc2Diagnostic((std::string("SDL_Init failed: ")+(error&&*error?error:"(empty)")).c_str());
   return false;
  }
- wc2Diagnostic("Game::initialize: SDL_Init succeeded; creating window.");
- window_=SDL_CreateWindow("Warcraft II - RTS",960,640,SDL_WINDOW_RESIZABLE);
+ const char*videoDriver=SDL_GetCurrentVideoDriver();
+ wc2Diagnostic((std::string("SDL video driver: ")+(videoDriver&&*videoDriver?videoDriver:"(unknown)")).c_str());
+ const int renderDriverCount=SDL_GetNumRenderDrivers();
+ wc2Diagnostic((std::string("SDL render drivers available: ")+std::to_string(renderDriverCount)).c_str());
+ for(int i=0;i<renderDriverCount;++i){
+  const char*driver=SDL_GetRenderDriver(i);
+  wc2Diagnostic((std::string("SDL render driver[")+std::to_string(i)+"]: "+(driver?driver:"(null)")).c_str());
+ }
+ wc2Diagnostic("Creating SDL window with SDL_WINDOW_OPENGL for OpenGL ES.");
+ window_=SDL_CreateWindow("Warcraft II - RTS",960,640,SDL_WINDOW_RESIZABLE|SDL_WINDOW_OPENGL);
  if(!window_){
   const char*error=SDL_GetError();
-  wc2Diagnostic((std::string("SDL_CreateWindow failed: ")+(error?error:"unknown")).c_str());
+  wc2Diagnostic((std::string("SDL_CreateWindow with OPENGL failed: ")+(error&&*error?error:"(empty)")).c_str());
   return false;
  }
- wc2Diagnostic("Game::initialize: window created; creating renderer.");
- renderer_=SDL_CreateRenderer(window_,nullptr);
+ wc2Diagnostic("SDL OpenGL window created. Requesting renderer name 'opengles2'.");
+ renderer_=SDL_CreateRenderer(window_,"opengles2");
  if(!renderer_){
   const char*error=SDL_GetError();
-  wc2Diagnostic((std::string("SDL_CreateRenderer failed: ")+(error?error:"unknown")).c_str());
+  wc2Diagnostic((std::string("SDL_CreateRenderer(opengles2) FAILED: ")+(error&&*error?error:"(empty)")).c_str());
   return false;
  }
- wc2Diagnostic("Game::initialize: renderer created successfully.");
+ const char*rendererName=SDL_GetRendererName(renderer_);
+ wc2Diagnostic((std::string("SDL_CreateRenderer(opengles2) succeeded. Actual renderer: ")+(rendererName?rendererName:"(unknown)")).c_str());
+ int outputWidth=0,outputHeight=0;
+ if(SDL_GetRenderOutputSize(renderer_,&outputWidth,&outputHeight)){
+  wc2Diagnostic((std::string("OpenGL ES renderer output size: ")+std::to_string(outputWidth)+"x"+std::to_string(outputHeight)).c_str());
+ }else{
+  const char*error=SDL_GetError();
+  wc2Diagnostic((std::string("SDL_GetRenderOutputSize failed: ")+(error&&*error?error:"(empty)")).c_str());
+ }
  SDL_SetRenderVSync(renderer_,1);
  // Load user-managed textures from Android's visible app media directory first.
  // The folder is shared with file managers: Android/media/org.warcraft2.prototype/Warcraft2.
