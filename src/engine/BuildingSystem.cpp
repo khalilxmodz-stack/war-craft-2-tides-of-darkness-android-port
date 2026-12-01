@@ -1,5 +1,6 @@
 #include "engine/BuildingSystem.h"
 #include "engine/ProjectileGeometry.h"
+#include "engine/BlastTerrain.h"
 #include <algorithm>
 #include <array>
 #include <queue>
@@ -175,6 +176,7 @@ bool BuildingSystem::updateCombat(std::vector<Unit>&units,Map&map){
    if(impact){
     if(p.explosive){
      const float impactX=oldX+impactT*sx,impactY=oldY+impactT*sy;
+     applyBlastTerrain(map,impactX,impactY,p.splashRadius);
      for(auto&v:units)if(v.hp>0&&v.team!=p.team){
       const float rx=float(v.x)-impactX,ry=float(v.y)-impactY;
       const int dmg=calculateSplashDamage(p.damage,rx*rx+ry*ry,p.splashRadius);
@@ -195,6 +197,7 @@ bool BuildingSystem::updateCombat(std::vector<Unit>&units,Map&map){
     auto target=std::find_if(buildings_.begin(),buildings_.end(),[&](const Building&v){return v.id==p.targetId&&v.hp>0&&v.team!=p.team;});
     if(target!=buildings_.end()&&std::abs(target->x-p.targetX)<=0.6f&&std::abs(target->y-p.targetY)<=0.6f){
      const int impactX=target->x,impactY=target->y;
+     if(p.explosive)applyBlastTerrain(map,float(impactX),float(impactY),p.splashRadius);
      target->hp=std::max(0,target->hp-p.damage);changed=true;
      if(p.explosive){
       for(auto&bld:buildings_)if(bld.hp>0&&bld.team!=p.team&&bld.id!=target->id){
