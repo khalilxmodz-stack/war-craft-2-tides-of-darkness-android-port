@@ -18,7 +18,7 @@ class AssetPipelineTests(unittest.TestCase):
     def test_war_ignores_invalid_empty_offsets(self):
         # Invalid offsets are tolerated as empty slots, as in the DOS WAR tools.
         payload = b"abc"
-        blob = struct.pack("<IHHII", 0x18, 2, 1000, 20, 0xFFFFFFFF)
+        blob = struct.pack("<IHHII", 0x18, 2, 1000, 16, 0xFFFFFFFF)
         blob += struct.pack("<I", len(payload)) + payload
         archive = WarArchive.parse(blob)
         self.assertEqual(archive.entry(0), payload)
