@@ -1,5 +1,6 @@
 #include <algorithm>
 #include "engine/Map.h"
+#include "engine/FogOfWar.h"
 #include "engine/UnitSystem.h"
 #include "engine/ProjectileGeometry.h"
 #include <cassert>
@@ -84,4 +85,10 @@ int main(){
 
  // Formations assign distinct destinations to selected combat units.
  wc2::UnitSystem formation;assert(formation.selectInRect(4,4,8,8)==3);assert(formation.orderFormationSelected(14,14,2,m));std::vector<std::pair<int,int>>slots;for(const auto&v:formation.units())if(v.hp>0&&v.team==0&&v.selected&&wc2::isCombatRole(v.role)){auto slot=std::pair<int,int>{v.targetX,v.targetY};assert(std::find(slots.begin(),slots.end(),slot)==slots.end());slots.push_back(slot);}assert(slots.size()==2);
+ // Fog of War retains explored tiles, limits current visibility and blocks rays behind rock.
+ wc2::Map fogMap(12,12);for(int y=0;y<12;++y)for(int x=0;x<12;++x)fogMap.set(x,y,wc2::TileType::Grass);
+ wc2::FogOfWar fog(12,12);fog.update(fogMap,{5+5*12},{3});assert(fog.visible(5,5));assert(fog.visible(7,5));assert(!fog.visible(10,5));assert(fog.at(10,5)==wc2::Visibility::Hidden);
+ fog.update(fogMap,{},{});assert(fog.at(5,5)==wc2::Visibility::Explored);assert(!fog.visible(5,5));
+ fogMap.set(6,5,wc2::TileType::Rock);fog.reset();fog.update(fogMap,{5+5*12},{4});assert(!fog.visible(8,5));assert(fog.visible(5,5));
+
 }
