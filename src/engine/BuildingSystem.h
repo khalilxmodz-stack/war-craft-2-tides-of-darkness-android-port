@@ -3,9 +3,10 @@
 #include "engine/Economy.h"
 #include "engine/Unit.h"
 #include <vector>
+#include <deque>
 namespace wc2 {
 enum class BuildingType { TownHall, Barracks, Farm, GuardTower, Wall, TechCenter };
-struct Building { int id,x,y; BuildingType type; int hp,maxHp; int constructionProgress{100}; int queueCount{}; int productionProgress{}; int team{0}; int cooldown{}; };
+struct Building { int id,x,y; BuildingType type; int hp,maxHp; int constructionProgress{100}; int queueCount{}; int productionProgress{}; int team{0}; int cooldown{}; std::deque<UnitRole> productionQueue; };
 class BuildingSystem {
 public:
  bool place(int x,int y,BuildingType type,Map&m,Economy&e);
