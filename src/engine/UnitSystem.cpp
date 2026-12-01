@@ -57,7 +57,7 @@ void UnitSystem::update(Map&m,ResourceSystem&rs,Economy&e){
   }
  }
  // Workers and other non-combat tasks retain their behavior.
- for(auto&u:units_)if(u.hp>0&&u.team==0&&(u.task==WorkerTask::GatherWood||u.task==WorkerTask::GatherGold)&&!u.moving){
+ for(auto&u:units_)if(u.hp>0&&(u.task==WorkerTask::GatherWood||u.task==WorkerTask::GatherGold)&&!u.moving){
   if(u.resourceX<0||u.resourceY<0||u.resourceX>=m.width()||u.resourceY>=m.height()){u.task=WorkerTask::Idle;continue;}
   auto t=m.at(u.resourceX,u.resourceY).type;if((u.task==WorkerTask::GatherWood&&t!=TileType::Forest)||(u.task==WorkerTask::GatherGold&&t!=TileType::Gold)){u.task=WorkerTask::Idle;continue;}
   if(++u.gatherTimer>=45){bool ok=u.task==WorkerTask::GatherWood?rs.gatherWood(u.resourceX,u.resourceY,m,e):rs.gatherGold(u.resourceX,u.resourceY,m,e);u.gatherTimer=0;if(!ok)u.task=WorkerTask::Idle;}
