@@ -38,6 +38,18 @@ bool UnitSystem::findPath(const Unit&u,int tx,int ty,const Map&m,std::vector<std
 }
 int UnitSystem::pathCost(const Unit&u,int x,int y,const Map&m)const{std::vector<std::pair<int,int>>p;if(!findPath(u,x,y,m,p))return std::numeric_limits<int>::max()/4;int total=0;for(const auto&v:p){switch(m.at(v.first,v.second).type){case TileType::Dirt:total+=8;break;case TileType::Forest:total+=20;break;case TileType::Gold:total+=12;break;default:total+=10;break;}}return total;}
 bool UnitSystem::orderMove(int x,int y,const Map&m){auto*u=selected();if(!u||x<0||y<0||x>=m.width()||y>=m.height())return false;std::vector<std::pair<int,int>>p;if(!findPath(*u,x,y,m,p))return false;u->task=WorkerTask::Move;u->targetX=x;u->targetY=y;u->path=std::move(p);u->moving=!u->path.empty();return true;}
+bool UnitSystem::orderFormationSelected(int x,int y,int formation,const Map&m){
+ std::vector<int>ids;for(const auto&u:units_)if(u.hp>0&&u.team==0&&u.selected&&isCombatRole(u.role))ids.push_back(u.id);
+ if(ids.empty())return false;bool issued=false;std::vector<std::pair<int,int>>reserved;const int count=int(ids.size());
+ for(int i=0;i<count;++i){Unit*unit=nullptr;for(auto&v:units_)if(v.id==ids[i]&&v.hp>0){unit=&v;break;}if(!unit)continue;
+ int ox=0,oy=0;const int row=i/4,col=i%4;
+ if(formation==0){ox=i-(count-1)/2;oy=0;}else if(formation==1){ox=(i%2==0?0:1);oy=row;}else{ox=col-row;oy=row;}
+ int tx=std::clamp(x+ox,0,m.width()-1),ty=std::clamp(y+oy,0,m.height()-1);
+ if(std::find(reserved.begin(),reserved.end(),std::pair<int,int>{tx,ty})!=reserved.end())continue;
+ std::vector<std::pair<int,int>>path;if(!findPath(*unit,tx,ty,m,path))continue;
+ unit->task=WorkerTask::Move;unit->attackTargetId=-1;unit->resourceX=unit->resourceY=-1;unit->targetX=tx;unit->targetY=ty;unit->path=std::move(path);unit->moving=!unit->path.empty();reserved.emplace_back(tx,ty);issued=true;
+ }return issued;
+}
 bool UnitSystem::orderMoveSelected(int x,int y,const Map&m){
  if(x<0||y<0||x>=m.width()||y>=m.height())return false;
  std::vector<int>ids;for(const auto&u:units_)if(u.hp>0&&u.team==0&&u.selected)ids.push_back(u.id);

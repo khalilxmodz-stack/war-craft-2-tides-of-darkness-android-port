@@ -91,10 +91,10 @@ void Game::handleTap(float px,float py,bool right){
    return;
   }
  }
- const int slotWidth=std::max(18,std::min(44,(w-16)/13));
- if(py>=h-54&&px>=8&&px<8+slotWidth*13){
+ const int slotWidth=std::max(18,std::min(44,(w-16)/18));
+ if(py>=h-54&&px>=8&&px<8+slotWidth*18){
   const int slot=int((px-8)/slotWidth);
-  switch(slot){
+  if(slot>=13&&slot<=16){int group=slot-13;if(savedGroups_[group].empty()){for(const auto&u:units_.units())if(u.hp>0&&u.team==0&&u.selected)savedGroups_[group].push_back(u.id);char msg[80];std::snprintf(msg,sizeof(msg),"Saved selection to G%d",group+1);setStatus(msg);}else{units_.clearSelection();for(auto&u:units_.mutableUnits())if(u.hp>0&&u.team==0&&std::find(savedGroups_[group].begin(),savedGroups_[group].end(),u.id)!=savedGroups_[group].end())u.selected=true;char msg[80];std::snprintf(msg,sizeof(msg),"Selected G%d",group+1);setStatus(msg);}return;}if(slot==17){formationMode_=(formationMode_+1)%3;const char*names[]={"LINE","COLUMN","WEDGE"};setStatus(names[formationMode_]);return;}switch(slot){
    case 0:commandMode_=0;buildMode_=false;setStatus("Selection mode: tap a unit or drag a selection box");break;
    case 1:commandMode_=1;buildMode_=false;setStatus("Attack-move: tap a destination or enemy");break;
    case 2:buildingChoice_=BuildingType::Farm;buildMode_=true;setStatus("Farm placement: tap a clear tile");break;
@@ -135,7 +135,7 @@ void Game::handleTap(float px,float py,bool right){
   selectedBuildingId_=building.team==0?building.id:-1;units_.clearSelection();
   setStatus(building.team==0?"Building selected - production panel opened":"Enemy building");return;
  }
- if(units_.selectedCount()>0&&(right||commandMode_==1||!target)){
+ if(units_.selectedCount()>0&&!right&&commandMode_==0&&!target&&units_.selectedCount()>1&&units_.orderFormationSelected(tx,ty,formationMode_,map_)){setStatus("Formation movement order issued");return;}if(units_.selectedCount()>0&&(right||commandMode_==1||!target)){
   issueContextOrder(tx,ty);return;
  }
  if(right)setStatus("Select friendly units before issuing an order");
@@ -293,15 +293,15 @@ void Game::render(){
  std::snprintf(text,sizeof(text),"GOLD %d    WOOD %d",stock.gold,stock.wood);debugText(renderer_,16,16,text);
  std::snprintf(text,sizeof(text),"UNITS %d   MODE %s",units_.selectedCount(),commandMode_==1?"ATTACK-MOVE":"SELECT");debugText(renderer_,16,31,text,{190,210,225,255});
  const int slotWidth=std::max(18,std::min(44,(w-16)/13));
- SDL_SetRenderDrawColor(renderer_,24,30,42,245);SDL_FRect commandPanel{8,float(h-52),float(slotWidth*13),46};SDL_RenderFillRect(renderer_,&commandPanel);
- static const char*labels[]={"SEL","ATK","FARM","BARR","SOL","WORK","TWR","WALL","TECH","UP","ARC","SIE","SC"};
- static const SDL_Color buttonColors[]={{65,125,210,255},{175,75,45,255},{190,145,40,255},{160,80,50,255},{90,90,180,255},{80,140,150,255},{190,100,35,255},{120,120,120,255},{80,120,190,255},{180,160,45,255},{50,150,210,255},{170,75,45,255},{70,180,150,255}};
- for(int i=0;i<13;++i){
+ SDL_SetRenderDrawColor(renderer_,24,30,42,245);SDL_FRect commandPanel{8,float(h-52),float(slotWidth*18),46};SDL_RenderFillRect(renderer_,&commandPanel);
+ static const char*labels[]={"SEL","ATK","FARM","BARR","SOL","WORK","TWR","WALL","TECH","UP","ARC","SIE","SC","G1","G2","G3","G4","FORM"};
+ static const SDL_Color buttonColors[]={{65,125,210,255},{175,75,45,255},{190,145,40,255},{160,80,50,255},{90,90,180,255},{80,140,150,255},{190,100,35,255},{120,120,120,255},{80,120,190,255},{180,160,45,255},{50,150,210,255},{170,75,45,255},{70,180,150,255},{75,95,150,255},{75,95,150,255},{75,95,150,255},{75,95,150,255},{145,75,145,255}};
+ for(int i=0;i<18;++i){
   SDL_SetRenderDrawColor(renderer_,buttonColors[i].r,buttonColors[i].g,buttonColors[i].b,255);
   SDL_FRect button{float(8+i*slotWidth+2),float(h-47),float(slotWidth-4),36};SDL_RenderFillRect(renderer_,&button);
   debugText(renderer_,button.x+3,button.y+14,labels[i]);
   const bool active=(i==0&&commandMode_==0&&!buildMode_)||(i==1&&commandMode_==1)||(i==2&&buildMode_&&buildingChoice_==BuildingType::Farm)||(i==3&&buildMode_&&buildingChoice_==BuildingType::Barracks)||(i==6&&buildMode_&&buildingChoice_==BuildingType::GuardTower)||(i==7&&buildMode_&&buildingChoice_==BuildingType::Wall)||(i==8&&buildMode_&&buildingChoice_==BuildingType::TechCenter);
-  if(active){SDL_SetRenderDrawColor(renderer_,255,255,255,255);SDL_RenderRect(renderer_,&button);}
+  if(active){SDL_SetRenderDrawColor(renderer_,255,255,255,255);SDL_RenderRect(renderer_,&button);}if(i>=13&&i<=16&&!savedGroups_[i-13].empty()){SDL_SetRenderDrawColor(renderer_,120,220,160,255);SDL_RenderRect(renderer_,&button);}
  }
  if(selectedBuildingId_>=0){
   for(const auto&building:buildings_.buildings())if(building.id==selectedBuildingId_&&building.team==0&&building.hp>0){

@@ -7,6 +7,7 @@
 #include "engine/StrategicAI.h"
 #include <SDL3/SDL.h>
 #include <string>
+#include <array>
 namespace wc2 {
 class Game {
 public:
@@ -38,6 +39,7 @@ private:
  int commandMode_{};
  BuildingType buildingChoice_{BuildingType::Farm};
  int selectedBuildingId_{-1};
+ std::array<std::vector<int>,4>savedGroups_{};int formationMode_{};
  bool mousePressed_{},mouseOnMap_{},mouseMoved_{},middleDragging_{};
  float mouseStartX_{},mouseStartY_{},mouseLastX_{},mouseLastY_{};
  SDL_FingerID touchFingerIds_[2]{};

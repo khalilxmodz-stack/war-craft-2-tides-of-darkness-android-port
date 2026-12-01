@@ -23,7 +23,7 @@ An open-source, experimental native C++ port project focused on bringing RTS gam
 - Town Hall worker production queue (75 gold per worker).
 - Barracks specialist queues: Soldier (100 gold / 50 wood), Archer (125 gold / 75 wood), Scout (90 gold / 35 wood), Siege (220 gold / 180 wood; requires a completed Tech Center).
 - The mobile RTS HUD now has labeled command buttons, live resource/selection status, and a selected-building production panel with construction/training progress and row-level queue cancellation.
-- Drag-box selection works with mouse and touch; group movement spreads units across distinct reachable tiles, group attack orders target enemy units, and two-finger gestures pan and zoom the battlefield.
+- Drag-box selection works with mouse and touch; four saved army groups (G1-G4) and line/column/wedge formation movement; group movement spreads units across distinct reachable tiles, group attack orders target enemy units, and two-finger gestures pan and zoom the battlefield.
 - Context commands send selected Workers to gather from resource tiles while selected combat units move to the same area; attack-move mode lets a group advance and acquire nearby threats.
 - Building placement costs, multi-worker construction speed, worker assignment cleanup, and destroyed-building tile release.
 - CMake build and automated unit tests.
@@ -51,7 +51,7 @@ CI configures, builds, and runs project tests. The repository remains an evolvin
 - Siege bombardment now also checks moving-unit interception along the flight segment, so a unit can absorb a shell before it reaches the structure; terrain/building blockers still cancel obstructed shells.
 - More robust pathfinding, terrain-aware formations, and multi-unit collision resolution.
 - Remaining UI work includes accessibility scaling, visual selection feedback polish, and additional gesture customization; core touch selection, two-finger pan/zoom, labeled commands, and production queue controls are implemented.
-- More advanced technology trees, distinct unit classes, siege logic, and scenario-specific AI personalities.
+- Scenario-specific AI personalities and further formation navigation refinements remain future work.
 - Audio, assets, campaign/mission content and compatibility validation.
 - Android packaging, performance profiling and device testing.
 

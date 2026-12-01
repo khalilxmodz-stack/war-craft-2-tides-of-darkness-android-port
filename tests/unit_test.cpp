@@ -81,4 +81,7 @@ int main(){
  assert(splashUnits[4].hp<100);assert(splashUnits[5].hp<nearbyBefore);assert(splashUnits[6].hp==friendlyBefore);
  // Worker gathering test.
  assert(u.selectAt(12,5));m.set(13,5,wc2::TileType::Forest);assert(u.orderGather(13,5,m,rs,economy));for(int i=0;i<60;i++)u.update(m,rs,economy);assert(economy.stock().wood>=325);
+
+ // Formations assign distinct destinations to selected combat units.
+ wc2::UnitSystem formation;assert(formation.selectInRect(4,4,8,8)==3);assert(formation.orderFormationSelected(14,14,2,m));std::vector<std::pair<int,int>>slots;for(const auto&v:formation.units())if(v.hp>0&&v.team==0&&v.selected&&wc2::isCombatRole(v.role)){auto slot=std::pair<int,int>{v.targetX,v.targetY};assert(std::find(slots.begin(),slots.end(),slot)==slots.end());slots.push_back(slot);}assert(slots.size()==2);
 }

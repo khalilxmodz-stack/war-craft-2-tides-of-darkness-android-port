@@ -45,13 +45,15 @@ void StrategicAI::updateIntel(const Map&m,const UnitSystem&u,const BuildingSyste
 }
 void StrategicAI::adaptStrategy(const UnitSystem&u,const BuildingSystem&b,const Economy&e){
  playerPower_=power(u,b,0);aiPower_=power(u,b,1);
- int soldiers=roleCount(u,1,UnitRole::Soldier)+roleCount(u,1,UnitRole::Archer)+roleCount(u,1,UnitRole::Siege)+roleCount(u,1,UnitRole::Scout);bool threatened=false;
+ int soldiers=roleCount(u,1,UnitRole::Soldier)+roleCount(u,1,UnitRole::Archer)+roleCount(u,1,UnitRole::Siege)+roleCount(u,1,UnitRole::Scout);int enemyArchers=roleCount(u,0,UnitRole::Archer),enemySiege=roleCount(u,0,UnitRole::Siege);bool threatened=false;
  for(const auto&v:u.units())if(v.hp>0&&v.team==0&&std::abs(v.x-baseX_)+std::abs(v.y-baseY_)<9)threatened=true;
- if(threatened)strategy_=AIStrategy::Defend;
+ if(threatened||playerAggressionMemory_>=22)strategy_=AIStrategy::Defend;
  else if(aiPower_<playerPower_/2&&e.stock().gold<220)strategy_=AIStrategy::Recover;
- else if(playerPower_>aiPower_+12||playerAggressionMemory_>=18||playerSupplyPressureMemory_>=24)strategy_=AIStrategy::Fortify;
+ else if(playerPower_>aiPower_+12||playerAggressionMemory_>=18||playerSupplyPressureMemory_>=24||enemySiege>0)strategy_=AIStrategy::Fortify;
  else if(soldiers>=std::max(4,2+playerPower_/8)&&tick_-lastWaveTick_>240)strategy_=AIStrategy::Assault;
  else if(soldiers>=3)strategy_=AIStrategy::PrepareAttack;
+ // Counter-composition memory nudges doctrine against ranged-heavy opponents.
+ if(enemyArchers>=3&&strategy_!=AIStrategy::Defend&&strategy_!=AIStrategy::Recover)strategy_=AIStrategy::Fortify;
  else strategy_=AIStrategy::Economy;
 }
 bool StrategicAI::issueGather(UnitSystem&u,int id,int x,int y,Map&m,ResourceSystem&r,Economy&e){
