@@ -38,6 +38,22 @@ int main(){
  assert(ranged.selectAt(rangedActors[1].x,rangedActors[1].y));int rangedTargetHp=rangedActors[3].hp;
  assert(ranged.orderAttack(rangedActors[3].id,m));for(int i=0;i<120;++i)ranged.update(m,rs,economy);
  assert(rangedActors[3].hp<rangedTargetHp);
+ // Physical projectiles travel over multiple frames and terrain blocks line of fire.
+ wc2::Map shotMap(16,12);for(int y=0;y<12;++y)for(int x=0;x<16;++x)shotMap.set(x,y,wc2::TileType::Grass);
+ assert(!wc2::hasProjectileLineOfSight(shotMap,2,4,8,4)==false);
+ shotMap.set(5,4,wc2::TileType::Forest);assert(!wc2::hasProjectileLineOfSight(shotMap,2,4,8,4));
+ shotMap.set(5,4,wc2::TileType::Rock);assert(!wc2::hasProjectileLineOfSight(shotMap,2,4,8,4));
+ shotMap.set(5,4,wc2::TileType::Grass);assert(wc2::hasProjectileLineOfSight(shotMap,2,4,8,4));
+ wc2::UnitSystem projectileUnits;auto&shotActors=projectileUnits.mutableUnits();for(auto&v:shotActors)v.hp=0;
+ auto&archer=shotActors[1];archer.hp=archer.maxHp=60;archer.x=2;archer.y=4;archer.role=wc2::UnitRole::Archer;archer.range=6;archer.attack=20;archer.task=wc2::WorkerTask::Attack;archer.attackTargetId=44;
+ wc2::Unit victim{};victim.id=44;victim.team=1;victim.x=8;victim.y=4;victim.hp=victim.maxHp=100;shotActors.push_back(victim);
+ int beforeShot=shotActors.back().hp;projectileUnits.update(shotMap,rs,economy);assert(!projectileUnits.projectiles().empty());assert(shotActors.back().hp==beforeShot);
+ for(int i=0;i<20;++i)projectileUnits.update(shotMap,rs,economy);assert(shotActors.back().hp<beforeShot);
+ // A forest tile intercepts projectiles even when a target is within nominal weapon range.
+ wc2::UnitSystem blockedShots;auto&blockedActors=blockedShots.mutableUnits();for(auto&v:blockedActors)v.hp=0;
+ auto&blockedArcher=blockedActors[1];blockedArcher.hp=blockedArcher.maxHp=60;blockedArcher.x=2;blockedArcher.y=4;blockedArcher.role=wc2::UnitRole::Archer;blockedArcher.range=8;blockedArcher.attack=20;blockedArcher.task=wc2::WorkerTask::Attack;blockedArcher.attackTargetId=45;
+ wc2::Unit blockedVictim{};blockedVictim.id=45;blockedVictim.team=1;blockedVictim.x=8;blockedVictim.y=4;blockedVictim.hp=blockedVictim.maxHp=100;blockedActors.push_back(blockedVictim);
+ shotMap.set(5,4,wc2::TileType::Forest);for(int i=0;i<12;++i)blockedShots.update(shotMap,rs,economy);assert(blockedActors.back().hp==100);
  // Worker gathering test.
  assert(u.selectAt(12,5));m.set(13,5,wc2::TileType::Forest);assert(u.orderGather(13,5,m,rs,economy));for(int i=0;i<60;i++)u.update(m,rs,economy);assert(economy.stock().wood>=325);
 }
