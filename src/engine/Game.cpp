@@ -1,4 +1,5 @@
 #include "engine/Game.h"
+#include "engine/Diagnostics.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
