@@ -27,6 +27,6 @@ private:
  bool issueGather(UnitSystem&,int,int,int,Map&,ResourceSystem&,Economy&);
  bool issueMove(UnitSystem&,int,int,int,const Map&);
  bool issueAttack(UnitSystem&,int,int,Map&);
- bool issueBuildingAttack(UnitSystem&,int,int,int,const Map&,BuildingSystem&);
+ bool issueBuildingAttack(UnitSystem&,int,int,int,int,const Map&,BuildingSystem&);
 };
 }
