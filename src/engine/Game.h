@@ -1,6 +1,7 @@
 #pragma once
 #include "engine/Map.h"
 #include "engine/FogOfWar.h"
+#include "engine/SpriteAssets.h"
 #include "engine/UnitSystem.h"
 #include "engine/Economy.h"
 #include "engine/ResourceSystem.h"
@@ -27,6 +28,7 @@ private:
  SDL_Renderer* renderer_{};
  Map map_{64,48};
  FogOfWar fog_{64,48};
+ SpriteAssets sprites_;
  UnitSystem units_;
  Economy economy_;
  Economy aiEconomy_;

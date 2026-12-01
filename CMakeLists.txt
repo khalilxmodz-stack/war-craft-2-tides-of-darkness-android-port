@@ -17,6 +17,7 @@ set(WC2_ENGINE_SOURCES
  src/engine/ResourceSystem.cpp
  src/engine/BuildingSystem.cpp
  src/engine/StrategicAI.cpp
+ src/engine/SpriteAssets.cpp
 )
 if(ANDROID)
  add_library(main SHARED ${WC2_ENGINE_SOURCES})

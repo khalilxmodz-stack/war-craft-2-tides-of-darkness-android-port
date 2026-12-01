@@ -12,7 +12,7 @@ android {
   externalNativeBuild { cmake { cppFlags '-std=c++20' } }
  }
  sourceSets { main { assets.srcDirs = ['src/main/assets'] } }
- androidResources { noCompress 'bmp', 'png', 'war', 'grp', 'pcx', 'pal', 'til' }
+ androidResources { noCompress 'bmp', 'png', 'war', 'grp', 'pcx', 'pal', 'til', 'w2sp' }
  externalNativeBuild {
   cmake { path file('../../CMakeLists.txt'); version '3.22.1' }
  }

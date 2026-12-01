@@ -12,6 +12,8 @@ jobs:
         run: python3 tools/inspect_dosbox_archive.py DOSBOX_WAR2.ZIP
       - name: Install dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential cmake ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev libwayland-egl1 libegl1-mesa-dev libdecor-0-dev
+      - name: Test asset conversion tools
+        run: python3 -m unittest discover -s tests -p "test_asset_pipeline.py" -v
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: Build
@@ -28,17 +30,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Configure Android SDK
-        run: |
-          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> "$GITHUB_ENV"
-          yes | sdkmanager --licenses >/dev/null
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 12266719
+          accept-android-sdk-licenses: true
+          packages: platform-tools
       - name: Install Android toolchains
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "cmake;3.22.1" "ndk;27.2.12479018"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Extract Warcraft II graphics
+        run: python3 tools/extract_dosbox_assets.py DOSBOX_WAR2.ZIP android/app/src/main/assets/warcraft2
       - name: Build debug APK
         run: gradle --no-daemon -p android assembleDebug
       - name: Upload debug APK

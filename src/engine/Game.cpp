@@ -18,6 +18,31 @@ SDL_Color roleColor(UnitRole role){
  switch(role){case UnitRole::Worker:return {85,185,95,255};case UnitRole::Soldier:return {225,190,65,255};case UnitRole::Archer:return {65,170,225,255};case UnitRole::Siege:return {205,105,55,255};case UnitRole::Scout:return {70,205,155,255};}
  return {220,220,220,255};
 }
+const char* terrainSpriteKey(TileType type){
+ switch(type){case TileType::Grass:return "grass";case TileType::Water:return "water";case TileType::Forest:return "forest";case TileType::Dirt:return "dirt";case TileType::Rock:return "rock";case TileType::Gold:return "gold";}
+ return "grass";
+}
+const char* unitSpriteKey(UnitRole role,int team){
+ switch(role){
+  case UnitRole::Worker:return team==1?"worker_orc":"worker_human";
+  case UnitRole::Soldier:return team==1?"soldier_orc":"soldier_human";
+  case UnitRole::Archer:return team==1?"archer_orc":"archer_human";
+  case UnitRole::Siege:return team==1?"siege_orc":"siege_human";
+  case UnitRole::Scout:return team==1?"scout_orc":"scout_human";
+ }
+ return nullptr;
+}
+const char* buildingSpriteKey(BuildingType type,int team){
+ switch(type){
+  case BuildingType::TownHall:return team==1?"townhall_orc":"townhall_human";
+  case BuildingType::Barracks:return team==1?"barracks_orc":"barracks_human";
+  case BuildingType::Farm:return team==1?"farm_orc":"farm_human";
+  case BuildingType::GuardTower:return team==1?"guardtower_orc":"guardtower_human";
+  case BuildingType::TechCenter:return team==1?"techcenter_orc":"techcenter_human";
+  case BuildingType::Wall:return "wall";
+ }
+ return nullptr;
+}
 void debugText(SDL_Renderer*renderer,float x,float y,const char*value,SDL_Color color={240,240,240,255}){
  SDL_SetRenderDrawColor(renderer,color.r,color.g,color.b,color.a);
  SDL_RenderDebugText(renderer,x,y,value);
@@ -30,7 +55,8 @@ bool Game::initialize(){
  renderer_=SDL_CreateRenderer(window_,nullptr);
  if(!renderer_)return false;
  SDL_SetRenderVSync(renderer_,1);
- setStatus("Select units, drag a box, then tap a command");
+ const bool graphicsLoaded=sprites_.load(renderer_);
+ setStatus(graphicsLoaded?"Warcraft II graphics loaded":"Graphics assets missing; fallback visuals enabled");
  return true;
 }
 void Game::setStatus(const char*message){statusMessage_=message?message:"";statusTicks_=180;}
@@ -248,9 +274,12 @@ void Game::render(){
  const SDL_Color terrain[]={{80,145,68,255},{45,95,160,255},{30,90,42,255},{130,100,65,255},{95,95,95,255},{210,175,40,255}};
  for(int y=0;y<rows;++y)for(int x=0;x<cols;++x){
   const int mx=x+cameraX_,my=y+cameraY_;if(mx>=map_.width()||my>=map_.height())continue;
-  const auto color=terrain[int(map_.at(mx,my).type)];SDL_SetRenderDrawColor(renderer_,color.r,color.g,color.b,color.a);
-  SDL_FRect tile{float(x*tileSize_),float(y*tileSize_),float(tileSize_),float(tileSize_)};SDL_RenderFillRect(renderer_,&tile);
-  SDL_SetRenderDrawColor(renderer_,std::max(0,int(color.r)-15),std::max(0,int(color.g)-15),std::max(0,int(color.b)-15),255);SDL_RenderRect(renderer_,&tile);
+  const auto tileType=map_.at(mx,my).type;const auto color=terrain[int(tileType)];
+  SDL_FRect tile{float(x*tileSize_),float(y*tileSize_),float(tileSize_),float(tileSize_)};
+  if(!sprites_.drawTerrain(renderer_,terrainSpriteKey(tileType),tile)){
+   SDL_SetRenderDrawColor(renderer_,color.r,color.g,color.b,color.a);SDL_RenderFillRect(renderer_,&tile);
+  }
+  SDL_SetRenderDrawColor(renderer_,std::max(0,int(color.r)-15),std::max(0,int(color.g)-15),std::max(0,int(color.b)-15),100);SDL_RenderRect(renderer_,&tile);
   const auto visibility=fog_.at(mx,my);if(visibility==Visibility::Hidden){SDL_SetRenderDrawColor(renderer_,5,7,12,255);SDL_RenderFillRect(renderer_,&tile);}else if(visibility==Visibility::Explored){SDL_SetRenderDrawColor(renderer_,10,12,18,150);SDL_RenderFillRect(renderer_,&tile);}
  }
  for(const auto&building:buildings_.buildings()){
@@ -258,7 +287,11 @@ void Game::render(){
   if(building.hp<=0||building.x<cameraX_||building.y<cameraY_||building.x>=cameraX_+cols||building.y>=cameraY_+rows)continue;
   SDL_FRect rect{float((building.x-cameraX_)*tileSize_+2),float((building.y-cameraY_)*tileSize_+2),float(tileSize_-4),float(tileSize_-4)};
   const SDL_Color color=building.team==1?SDL_Color{185,55,55,255}:building.type==BuildingType::TownHall?SDL_Color{180,155,70,255}:building.type==BuildingType::Barracks?SDL_Color{155,85,60,255}:building.type==BuildingType::GuardTower?SDL_Color{80,125,205,255}:building.type==BuildingType::Wall?SDL_Color{115,115,120,255}:building.type==BuildingType::TechCenter?SDL_Color{100,130,190,255}:SDL_Color{185,165,85,255};
-  SDL_SetRenderDrawColor(renderer_,color.r,color.g,color.b,255);SDL_RenderFillRect(renderer_,&rect);
+  const float centerX=(float(building.x-cameraX_)+0.5f)*tileSize_;
+  const float centerY=(float(building.y-cameraY_)+0.5f)*tileSize_;
+  const char* spriteKey=buildingSpriteKey(building.type,building.team);
+  const bool textured=spriteKey&&sprites_.drawSprite(renderer_,spriteKey,0,centerX,centerY,float(tileSize_)/64.0f);
+  if(!textured){SDL_SetRenderDrawColor(renderer_,color.r,color.g,color.b,255);SDL_RenderFillRect(renderer_,&rect);}
   SDL_FRect progress{rect.x,rect.y+rect.h-4,rect.w*std::clamp(building.constructionProgress,0,100)/100.0f,4};
   SDL_SetRenderDrawColor(renderer_,55,225,95,255);SDL_RenderFillRect(renderer_,&progress);
   if(building.queueCount>0){SDL_SetRenderDrawColor(renderer_,245,225,55,255);SDL_FRect queueMark{rect.x,rect.y,6,6};SDL_RenderFillRect(renderer_,&queueMark);}
@@ -269,7 +302,13 @@ void Game::render(){
   if(unit.hp<=0||unit.x<cameraX_||unit.y<cameraY_||unit.x>=cameraX_+cols||unit.y>=cameraY_+rows)continue;
   SDL_FRect rect{float((unit.x-cameraX_)*tileSize_+tileSize_/4),float((unit.y-cameraY_)*tileSize_+tileSize_/4),float(tileSize_/2),float(tileSize_/2)};
   SDL_Color color=unit.team==1?SDL_Color{190,45,45,255}:roleColor(unit.role);
-  SDL_SetRenderDrawColor(renderer_,color.r,color.g,color.b,255);SDL_RenderFillRect(renderer_,&rect);
+  const char* spriteKey=unitSpriteKey(unit.role,unit.team);
+  const std::size_t frames=spriteKey?sprites_.spriteFrameCount(spriteKey):0;
+  const std::size_t frame=frames>1?static_cast<std::size_t>((SDL_GetTicks()/180)%frames):0;
+  const float centerX=(float(unit.x-cameraX_)+0.5f)*tileSize_;
+  const float centerY=(float(unit.y-cameraY_)+0.5f)*tileSize_;
+  const bool textured=spriteKey&&sprites_.drawSprite(renderer_,spriteKey,frame,centerX,centerY,float(tileSize_)/64.0f);
+  if(!textured){SDL_SetRenderDrawColor(renderer_,color.r,color.g,color.b,255);SDL_RenderFillRect(renderer_,&rect);}
   SDL_FRect hp{rect.x,rect.y-4,float(tileSize_/2),2};SDL_SetRenderDrawColor(renderer_,95,25,25,255);SDL_RenderFillRect(renderer_,&hp);
   hp.w*=float(std::clamp(unit.hp,0,unit.maxHp))/float(std::max(1,unit.maxHp));SDL_SetRenderDrawColor(renderer_,45,220,75,255);SDL_RenderFillRect(renderer_,&hp);
   if(unit.selected){SDL_SetRenderDrawColor(renderer_,255,255,255,255);SDL_RenderRect(renderer_,&rect);}
@@ -335,6 +374,7 @@ void Game::render(){
  SDL_RenderPresent(renderer_);
 }
 void Game::shutdown(){
+ sprites_.shutdown();
  if(renderer_){SDL_DestroyRenderer(renderer_);renderer_=nullptr;}
  if(window_){SDL_DestroyWindow(window_);window_=nullptr;}
  SDL_Quit();
