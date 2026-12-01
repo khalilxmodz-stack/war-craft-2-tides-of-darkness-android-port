@@ -77,9 +77,9 @@ public final class GameLauncherActivity extends Activity {
 
         TextView explanation = new TextView(this);
         explanation.setText(
-            "Select the Warcraft II folder that contains these two folders:\\n\\n" +
-            "sprites/\\n" +
-            "tiles/\\n\\n" +
+            "Select the Warcraft II folder that contains these two folders:\n\n" +
+            "sprites/\n" +
+            "tiles/\n\n" +
             "The game will copy its W2SP graphics and remember them on this device."
         );
         explanation.setTextColor(Color.rgb(220, 226, 235));
@@ -434,7 +434,7 @@ public final class GameLauncherActivity extends Activity {
     }
 
     private void showError(String message) {
-        statusText.setText(message + "\\n\\nCheck that the selected folder contains sprites/ and tiles/, then try again.");
+        statusText.setText(message + "\n\nCheck that the selected folder contains sprites/ and tiles/, then try again.");
     }
 
     private void launchGame() {
