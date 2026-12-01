@@ -60,12 +60,21 @@ bool StrategicAI::issueBuildingAttack(UnitSystem&u,int id,int buildingId,int x,i
  if(bx<0)return false;if(s->x!=bx||s->y!=by){if(!issueMove(u,id,bx,by,m))return false;}s=byId(u,id);s->task=WorkerTask::AttackBuilding;s->attackTargetId=buildingId;s->targetX=bx;s->targetY=by;return true;
 }
 void StrategicAI::manageEconomy(Map&m,UnitSystem&u,ResourceSystem&r,Economy&e){
- int goldWorkers=0,woodWorkers=0;for(const auto&v:u.units())if(v.hp>0&&v.team==1){if(v.task==WorkerTask::GatherGold)++goldWorkers;if(v.task==WorkerTask::GatherWood)++woodWorkers;}
+ int goldWorkers=0,woodWorkers=0;
+ for(const auto&v:u.units())if(v.hp>0&&v.team==1){if(v.task==WorkerTask::GatherGold)++goldWorkers;if(v.task==WorkerTask::GatherWood)++woodWorkers;}
  int desiredGold=e.stock().gold<350?3:2,desiredWood=e.stock().wood<240?3:2;
- for(auto&w:u.mutableUnits())if(w.hp>0&&w.team==1&&w.role==UnitRole::Worker&&!w.moving&&(w.task==WorkerTask::Idle||w.task==WorkerTask::GatherGold||w.task==WorkerTask::GatherWood)){
-  if(w.task==WorkerTask::GatherGold)--goldWorkers;if(w.task==WorkerTask::GatherWood)--woodWorkers;
+ for(auto&w:u.mutableUnits())if(w.hp>0&&w.team==1&&w.role==UnitRole::Worker&&!w.moving){
+  if(w.task==WorkerTask::GatherGold||w.task==WorkerTask::GatherWood){
+   bool valid=w.resourceX>=0&&w.resourceY>=0&&w.resourceX<m.width()&&w.resourceY<m.height();
+   if(valid){auto tile=m.at(w.resourceX,w.resourceY).type;valid=(w.task==WorkerTask::GatherGold&&tile==TileType::Gold)||(w.task==WorkerTask::GatherWood&&tile==TileType::Forest);}
+   if(valid)continue;
+   if(w.task==WorkerTask::GatherGold)--goldWorkers;else --woodWorkers;
+   w.task=WorkerTask::Idle;w.resourceX=w.resourceY=-1;w.gatherTimer=0;
+  }
+  if(w.task!=WorkerTask::Idle)continue;
   bool wantGold=goldWorkers<desiredGold&&(woodWorkers>=desiredWood||e.stock().gold<e.stock().wood);
-  int best=std::numeric_limits<int>::max(),bx=-1,by=-1;for(int y=0;y<m.height();++y)for(int x=0;x<m.width();++x){auto t=m.at(x,y).type;if((wantGold&&t!=TileType::Gold)||(!wantGold&&t!=TileType::Forest))continue;int d=std::abs(w.x-x)+std::abs(w.y-y);if(d<best){best=d;bx=x;by=y;}}
+  int best=std::numeric_limits<int>::max(),bx=-1,by=-1;
+  for(int y=0;y<m.height();++y)for(int x=0;x<m.width();++x){auto t=m.at(x,y).type;if((wantGold&&t!=TileType::Gold)||(!wantGold&&t!=TileType::Forest))continue;int d=std::abs(w.x-x)+std::abs(w.y-y);if(d<best){best=d;bx=x;by=y;}}
   if(bx>=0&&issueGather(u,w.id,bx,by,m,r,e)){if(wantGold)++goldWorkers;else ++woodWorkers;}
  }
 }
