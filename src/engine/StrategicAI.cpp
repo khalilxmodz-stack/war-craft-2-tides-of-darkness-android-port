@@ -36,7 +36,7 @@ void StrategicAI::updateIntel(const Map&m,const UnitSystem&u,const BuildingSyste
  // Remember the opponent's behavior instead of reacting only to the current frame.
  bool raidingBase=false,suppressingSupply=false;
  for(const auto&enemy:u.units())if(enemy.hp>0&&enemy.team==0){
-  if(enemy.role==UnitRole::Soldier&&std::abs(enemy.x-baseX_)+std::abs(enemy.y-baseY_)<=12)raidingBase=true;
+  if(isCombatRole(enemy.role)&&std::abs(enemy.x-baseX_)+std::abs(enemy.y-baseY_)<=12)raidingBase=true;
   if(enemy.role==UnitRole::Worker){for(int y=std::max(0,enemy.y-2);y<=std::min(h-1,enemy.y+2)&&!suppressingSupply;++y)for(int x=std::max(0,enemy.x-2);x<=std::min(w-1,enemy.x+2);++x){auto tile=m.at(x,y).type;if(tile==TileType::Gold||tile==TileType::Forest){suppressingSupply=true;break;}}}
  }
  playerAggressionMemory_=std::clamp(playerAggressionMemory_+(raidingBase?3:-1),0,100);
@@ -195,7 +195,7 @@ void StrategicAI::manageTactics(Map&m,UnitSystem&u,BuildingSystem&b){
  }
  if(exposed&&raider){
   int assigned=0;
-  for(auto&soldier:u.mutableUnits())if(soldier.hp>0&&soldier.team==1&&soldier.role==UnitRole::Soldier&&soldier.task!=WorkerTask::Retreat){
+  for(auto&soldier:u.mutableUnits())if(soldier.hp>0&&soldier.team==1&&isCombatRole(soldier.role)&&soldier.task!=WorkerTask::Retreat){
    if(soldier.task!=WorkerTask::Idle&&soldier.task!=WorkerTask::Scout)continue;
    if(issueAttack(u,soldier.id,raider->id,m)&&++assigned>=2)break;
   }
@@ -215,7 +215,7 @@ void StrategicAI::manageArmy(Map&m,UnitSystem&u,BuildingSystem&b){
   for(auto&contact:contacts_){
    int age=int(tick_)-contact.lastSeen;if(age>180)continue;
    if(avoidCurrent&&contact.id==planTargetId_&&contact.building==planTargetBuilding_)continue;
-   int defenders=0;for(const auto&enemy:u.units())if(enemy.hp>0&&enemy.team==0&&enemy.role==UnitRole::Soldier&&std::abs(enemy.x-contact.x)+std::abs(enemy.y-contact.y)<=6)++defenders;
+   int defenders=0;for(const auto&enemy:u.units())if(enemy.hp>0&&enemy.team==0&&isCombatRole(enemy.role)&&std::abs(enemy.x-contact.x)+std::abs(enemy.y-contact.y)<=6)++defenders;
    int score=contact.building?80:45;
    if(contact.building)switch(contact.type){
     case BuildingType::TownHall:score=155;break;
@@ -362,7 +362,7 @@ void StrategicAI::manageArmy(Map&m,UnitSystem&u,BuildingSystem&b){
   if(!targetAlive()){setStage(AttackPlanStage::Exploit);++completedPlans_;return;}
   {int slot=0;for(auto*s:soldiers()){if(s->task!=WorkerTask::Retreat)issueObjective(*s,slot);++slot;}}
   int hp=targetHp();if(hp<planLastTargetHp_){planLastTargetHp_=hp;planNoProgressTicks_=0;}else ++planNoProgressTicks_;
-  int currentArmy=roleCount(u,1,UnitRole::Soldier);
+  int currentArmy=roleCount(u,1,UnitRole::Soldier)+roleCount(u,1,UnitRole::Archer)+roleCount(u,1,UnitRole::Siege)+roleCount(u,1,UnitRole::Scout);
   if(planNoProgressTicks_>=14||tick_-planStageTick_>=160){
    ++planRevisions_;
    if(currentArmy>=std::max(2,planStartArmy_*65/100)&&selectObjective(true))setStage(AttackPlanStage::Probe);
