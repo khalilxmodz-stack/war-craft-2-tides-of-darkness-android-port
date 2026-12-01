@@ -15,12 +15,13 @@ public:
  bool updateConstruction(std::vector<Unit>&units,Map&map);
  bool assignBuilder(int buildingId,std::vector<Unit>&units,const Map&map);
  bool updateCombat(std::vector<Unit>&units,Map&map);
+ const std::vector<Projectile>& projectiles()const noexcept{return projectiles_;}
  bool researchUpgrade(int team,std::vector<Unit>&units,Economy&e);
  int techLevel(int team)const noexcept;
  bool damage(int buildingId,int amount);
  const std::vector<Building>&buildings()const noexcept{return buildings_;}
  std::vector<Building>&mutableBuildings()noexcept{return buildings_;}
  bool occupied(int x,int y)const;
-private:std::vector<Building>buildings_;int nextId_{1};int techLevels_[2]{1,1};
+private:std::vector<Building>buildings_;std::vector<Projectile>projectiles_;int nextId_{1};int techLevels_[2]{1,1};
 };
 }
