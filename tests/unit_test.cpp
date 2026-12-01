@@ -10,6 +10,22 @@ int main(){
  assert(u.selectAt(7,5));auto*enemy=u.at(15,10);assert(enemy&&enemy->team==1);int hp=enemy->hp;
  assert(u.orderAttack(enemy->id,m));for(int i=0;i<120;i++)u.update(m,rs,economy);enemy=u.at(15,10);assert(!enemy||enemy->hp<hp);
  assert(!u.orderAttack(999,m));
+ // Autonomous combat must work for both factions and never damage allies.
+ wc2::Map arena(20,20);for(int y=0;y<20;++y)for(int x=0;x<20;++x)arena.set(x,y,wc2::TileType::Grass);
+ wc2::UnitSystem ai;auto&actors=ai.mutableUnits();
+ actors[0].x=5;actors[0].y=5;actors[0].hp=actors[0].maxHp=60;
+ actors[1].x=7;actors[1].y=5;actors[1].hp=actors[1].maxHp=80;
+ actors[2].x=6;actors[2].y=7;actors[2].hp=actors[2].maxHp=80;
+ actors[3].x=8;actors[3].y=5;actors[3].hp=actors[3].maxHp=80;
+ const int workerHp=actors[0].hp;
+ for(int i=0;i<36;++i)ai.update(arena,rs,economy);
+ assert(actors[1].hp<80); // Enemy AI retaliates against a nearby soldier.
+ assert(actors[3].hp<80); // Player soldiers acquire and attack the enemy.
+ assert(actors[0].hp==workerHp); // Soldiers do not hit friendly workers.
+ // Dead targets are cleared and cannot keep an attack order alive.
+ actors[3].hp=0;
+ for(int i=0;i<3;++i)ai.update(arena,rs,economy);
+ assert(actors[1].task==wc2::WorkerTask::Idle||actors[1].attackTargetId!=actors[3].id);
  // Worker gathering test.
  assert(u.selectAt(12,5));m.set(13,5,wc2::TileType::Forest);assert(u.orderGather(13,5,m,rs,economy));for(int i=0;i<60;i++)u.update(m,rs,economy);assert(economy.stock().wood>=325);
 }
