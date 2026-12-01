@@ -49,11 +49,9 @@ void StrategicAI::adaptStrategy(const UnitSystem&u,const BuildingSystem&b,const 
  for(const auto&v:u.units())if(v.hp>0&&v.team==0&&std::abs(v.x-baseX_)+std::abs(v.y-baseY_)<9)threatened=true;
  if(threatened||playerAggressionMemory_>=22)strategy_=AIStrategy::Defend;
  else if(aiPower_<playerPower_/2&&e.stock().gold<220)strategy_=AIStrategy::Recover;
- else if(playerPower_>aiPower_+12||playerAggressionMemory_>=18||playerSupplyPressureMemory_>=24||enemySiege>0)strategy_=AIStrategy::Fortify;
+ else if(enemySiege>0||playerPower_>aiPower_+12||playerAggressionMemory_>=18||playerSupplyPressureMemory_>=24||(enemyArchers>=3&&soldiers<6))strategy_=AIStrategy::Fortify;
  else if(soldiers>=std::max(4,2+playerPower_/8)&&tick_-lastWaveTick_>240)strategy_=AIStrategy::Assault;
  else if(soldiers>=3)strategy_=AIStrategy::PrepareAttack;
- // Counter-composition memory nudges doctrine against ranged-heavy opponents.
- if(enemyArchers>=3&&strategy_!=AIStrategy::Defend&&strategy_!=AIStrategy::Recover)strategy_=AIStrategy::Fortify;
  else strategy_=AIStrategy::Economy;
 }
 bool StrategicAI::issueGather(UnitSystem&u,int id,int x,int y,Map&m,ResourceSystem&r,Economy&e){
