@@ -8,7 +8,7 @@ namespace {
 Unit* byId(UnitSystem&s,int id){for(auto&u:s.mutableUnits())if(u.id==id&&u.hp>0)return &u;return nullptr;}
 int roleCount(const UnitSystem&s,int team,UnitRole role){return int(std::count_if(s.units().begin(),s.units().end(),[&](const Unit&u){return u.hp>0&&u.team==team&&u.role==role;}));}
 int buildingCount(const BuildingSystem&s,int team,BuildingType type){return int(std::count_if(s.buildings().begin(),s.buildings().end(),[&](const Building&b){return b.hp>0&&b.team==team&&b.type==type;}));}
-int power(const UnitSystem&u,const BuildingSystem&b,int team){int p=0;for(const auto&v:u.units())if(v.hp>0&&v.team==team)p+=v.role==UnitRole::Soldier?4:1;for(const auto&v:b.buildings())if(v.hp>0&&v.team==team)p+=v.type==BuildingType::TownHall?12:v.type==BuildingType::Barracks?7:v.type==BuildingType::GuardTower?6:3;return p;}
+int power(const UnitSystem&u,const BuildingSystem&b,int team){int p=0;for(const auto&v:u.units())if(v.hp>0&&v.team==team)p+=v.role==UnitRole::Siege?7:v.role==UnitRole::Soldier?4:v.role==UnitRole::Archer?3:v.role==UnitRole::Scout?2:1;for(const auto&v:b.buildings())if(v.hp>0&&v.team==team)p+=v.type==BuildingType::TownHall?12:v.type==BuildingType::Barracks?7:v.type==BuildingType::GuardTower?6:3;return p;}
 }
 int StrategicAI::exploredTiles()const noexcept{return int(std::count(explored_.begin(),explored_.end(),static_cast<unsigned char>(1)));}
 int StrategicAI::knownEnemyContacts()const noexcept{return int(contacts_.size());}
@@ -45,7 +45,7 @@ void StrategicAI::updateIntel(const Map&m,const UnitSystem&u,const BuildingSyste
 }
 void StrategicAI::adaptStrategy(const UnitSystem&u,const BuildingSystem&b,const Economy&e){
  playerPower_=power(u,b,0);aiPower_=power(u,b,1);
- int soldiers=roleCount(u,1,UnitRole::Soldier);bool threatened=false;
+ int soldiers=roleCount(u,1,UnitRole::Soldier)+roleCount(u,1,UnitRole::Archer)+roleCount(u,1,UnitRole::Siege)+roleCount(u,1,UnitRole::Scout);bool threatened=false;
  for(const auto&v:u.units())if(v.hp>0&&v.team==0&&std::abs(v.x-baseX_)+std::abs(v.y-baseY_)<9)threatened=true;
  if(threatened)strategy_=AIStrategy::Defend;
  else if(aiPower_<playerPower_/2&&e.stock().gold<220)strategy_=AIStrategy::Recover;
@@ -72,7 +72,7 @@ bool StrategicAI::issueBuildingAttack(UnitSystem&u,int id,int buildingId,int x,i
   if(tx<0||ty<0||tx>=m.width()||ty>=m.height()||!m.isWalkable(tx,ty))continue;
   bool occupied=false;for(const auto&other:u.units())if(other.hp>0&&other.id!=id&&other.x==tx&&other.y==ty){occupied=true;break;}if(occupied)continue;
   int terrainPenalty=m.at(tx,ty).type==TileType::Forest?-2:0;
-  int score=offset*100+std::abs(s->x-tx)+std::abs(s->y-ty)+terrainPenalty;
+  int route=u.pathCost(*s,tx,ty,m);int score=route+terrainPenalty+(offset==0?0:offset*2);
   if(score<best){best=score;bx=tx;by=ty;}
  }
  if(bx<0)return false;if(s->x!=bx||s->y!=by){if(!issueMove(u,id,bx,by,m))return false;}s=byId(u,id);s->task=WorkerTask::AttackBuilding;s->attackTargetId=buildingId;s->targetX=bx;s->targetY=by;return true;
@@ -97,7 +97,7 @@ void StrategicAI::manageEconomy(Map&m,UnitSystem&u,ResourceSystem&r,Economy&e){
  }
 }
 void StrategicAI::manageBase(Map&m,UnitSystem&u,Economy&e,BuildingSystem&b){
- int workers=roleCount(u,1,UnitRole::Worker),soldiers=roleCount(u,1,UnitRole::Soldier);
+ int workers=roleCount(u,1,UnitRole::Worker),soldiers=roleCount(u,1,UnitRole::Soldier)+roleCount(u,1,UnitRole::Archer)+roleCount(u,1,UnitRole::Siege)+roleCount(u,1,UnitRole::Scout);
  auto place=[&](BuildingType type,int x,int y){if(!m.isWalkable(x,y)||b.occupied(x,y))return false;bool builder=false;for(const auto&worker:u.units())if(worker.hp>0&&worker.team==1&&worker.role==UnitRole::Worker&&(worker.task==WorkerTask::Idle||worker.task==WorkerTask::Move)){builder=true;break;}if(!builder)return false;if(!b.place(x,y,type,m,e))return false;auto&v=b.mutableBuildings().back();v.team=1;b.assignBuilder(v.id,u.mutableUnits(),m);return true;};
  bool hallReady=false;for(const auto&v:b.buildings())if(v.hp>0&&v.team==1&&v.type==BuildingType::TownHall&&v.constructionProgress>=100)hallReady=true;if(!hallReady)return;
  int queuedW=0,queuedS=0;for(const auto&v:b.buildings())if(v.team==1){if(v.type==BuildingType::TownHall)queuedW+=v.queueCount;if(v.type==BuildingType::Barracks)queuedS+=v.queueCount;}
@@ -112,7 +112,13 @@ void StrategicAI::manageBase(Map&m,UnitSystem&u,Economy&e,BuildingSystem&b){
  // Add a broken, non-sealed perimeter: gates remain open for friendly movement.
  int walls=buildingCount(b,1,BuildingType::Wall),wallLimit=strategy_==AIStrategy::Fortify||strategy_==AIStrategy::Defend?12:6;
  if(walls<wallLimit&&workers>=3){static const int ring[][2]={{-5,-5},{-3,-5},{-1,-5},{1,-5},{3,-5},{5,-5},{-5,5},{-3,5},{-1,5},{1,5},{3,5},{5,5},{-5,-3},{-5,-1},{-5,1},{-5,3},{5,-3},{5,-1},{5,1},{5,3}};int index=(walls*3)%20;for(int n=0;n<20&&walls<wallLimit;++n){int k=(index+n)%20;int x=baseX_+ring[k][0],y=baseY_+ring[k][1];if(x>=0&&y>=0&&x<m.width()&&y<m.height()&&place(BuildingType::Wall,x,y)){++walls;if(n>=2)break;}}}
- if(soldiers+queuedS<std::clamp(5+playerPower_/8,5,12))for(const auto&v:b.buildings())if(v.hp>0&&v.team==1&&v.type==BuildingType::Barracks&&v.constructionProgress>=100){b.trainUnit(v.id,UnitRole::Soldier,e);break;}
+ int archers=roleCount(u,1,UnitRole::Archer),siege=roleCount(u,1,UnitRole::Siege),scouts=roleCount(u,1,UnitRole::Scout);
+ for(const auto&v:b.buildings())if(v.hp>0&&v.team==1&&v.type==BuildingType::Barracks&&v.constructionProgress>=100){
+  if(soldiers+queuedS<std::clamp(5+playerPower_/8,5,12)){b.trainUnit(v.id,UnitRole::Soldier,e);break;}
+  if(archers<3){b.trainUnit(v.id,UnitRole::Archer,e);break;}
+  if(scouts<1){b.trainUnit(v.id,UnitRole::Scout,e);break;}
+  if(buildingCount(b,1,BuildingType::TechCenter)>0&&siege<2){b.trainUnit(v.id,UnitRole::Siege,e);break;}
+ }
 }
 
 void StrategicAI::manageTactics(Map&m,UnitSystem&u,BuildingSystem&b){
@@ -161,7 +167,7 @@ void StrategicAI::manageTactics(Map&m,UnitSystem&u,BuildingSystem&b){
   }
  }
  // Low-health troops disengage, regroup at the base, and recover before rejoining.
- for(auto&soldier:u.mutableUnits())if(soldier.hp>0&&soldier.team==1&&soldier.role==UnitRole::Soldier){
+ for(auto&soldier:u.mutableUnits())if(soldier.hp>0&&soldier.team==1&&isCombatRole(soldier.role)){
   Unit*threat=nearestEnemy(soldier,4);
   bool critical=soldier.hp*100<=soldier.maxHp*35;
   if((critical||soldier.task==WorkerTask::Retreat)&&soldier.task!=WorkerTask::Retreat){
@@ -201,8 +207,8 @@ void StrategicAI::manageArmy(Map&m,UnitSystem&u,BuildingSystem&b){
  for(const auto&v:b.buildings())if(v.hp>0&&v.team==1&&v.type==BuildingType::TownHall){bx=v.x;by=v.y;break;}
  Unit*threat=nullptr;int nearest=999;
  for(auto&v:u.mutableUnits())if(v.hp>0&&v.team==0){int d=std::abs(v.x-bx)+std::abs(v.y-by);if(d<nearest){nearest=d;threat=&v;}}
- int army=roleCount(u,1,UnitRole::Soldier);
- auto soldiers=[&]()->std::vector<Unit*>{std::vector<Unit*>out;for(auto&v:u.mutableUnits())if(v.hp>0&&v.team==1&&v.role==UnitRole::Soldier)out.push_back(&v);return out;};
+ int army=roleCount(u,1,UnitRole::Soldier)+roleCount(u,1,UnitRole::Archer)+roleCount(u,1,UnitRole::Siege)+roleCount(u,1,UnitRole::Scout);
+ auto soldiers=[&]()->std::vector<Unit*>{std::vector<Unit*>out;for(auto&v:u.mutableUnits())if(v.hp>0&&v.team==1&&isCombatRole(v.role))out.push_back(&v);return out;};
  auto findTarget=[&](bool avoidCurrent)->Contact*{
   Contact*chosen=nullptr;int best=-100000;int local=0;
   for(const auto*s:soldiers())if(std::abs(s->x-bx)+std::abs(s->y-by)<18)++local;
@@ -292,13 +298,13 @@ void StrategicAI::manageArmy(Map&m,UnitSystem&u,BuildingSystem&b){
  // allowing a scripted assault to continue while the home base is under attack.
  if(threat&&nearest<=10){
   if(planStage_!=AttackPlanStage::Idle&&planStage_!=AttackPlanStage::Regroup){++planRevisions_;setStage(AttackPlanStage::Regroup);}
-  for(auto&s:u.mutableUnits())if(s.hp>0&&s.team==1&&s.role==UnitRole::Soldier&&s.task!=WorkerTask::Retreat)issueAttack(u,s.id,threat->id,m);
+  for(auto&s:u.mutableUnits())if(s.hp>0&&s.team==1&&isCombatRole(s.role)&&s.task!=WorkerTask::Retreat)issueAttack(u,s.id,threat->id,m);
   return;
  }
  // Abort or revise a plan when the local force has been badly depleted or the
  // opponent's estimated strength has overtaken ours.
  if(planStage_!=AttackPlanStage::Idle){
-  int currentArmy=roleCount(u,1,UnitRole::Soldier);
+  int currentArmy=roleCount(u,1,UnitRole::Soldier)+roleCount(u,1,UnitRole::Archer)+roleCount(u,1,UnitRole::Siege)+roleCount(u,1,UnitRole::Scout);
   if(planStage_!=AttackPlanStage::StrategicRetreat&&
      (currentArmy<std::max(2,planStartArmy_*55/100)||playerPower_>aiPower_+8)){
    ++planRevisions_;setStage(AttackPlanStage::StrategicRetreat);
