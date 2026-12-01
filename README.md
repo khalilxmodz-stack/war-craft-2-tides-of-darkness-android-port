@@ -40,9 +40,10 @@ CI configures, builds, and runs project tests. The repository remains an evolvin
 
 ## Current limitations / roadmap
 - Strategic AI is an initial playable layer, not feature-complete: commander plans use deterministic heuristic scoring and phase timers; advanced terrain-cost path planning, coordinated multi-axis manoeuvres against moving formations, and deeper opponent behavior modelling remain future work.  resource depletion is tile-based, and building choices/army composition are fixed heuristics rather than a technology-aware planner. Each faction now has an independent resource stockpile.
-- Remaining AI work includes deeper multi-axis manoeuvres against mobile targets, squad-specific formations and target doctrine, siege line-of-fire/obstruction rules, and a full player-facing fog-of-war rendering layer. Current tactical recovery is a lightweight prototype rule, not a full medical/healing system.
+- Remaining AI work includes deeper multi-axis manoeuvres against mobile targets, squad-specific formations and target doctrine, advanced projectile impact effects (splash damage, elevation and destructible cover), more nuanced unit-vs-unit body blocking, and a full player-facing fog-of-war rendering layer. Current tactical recovery is a lightweight prototype rule, not a full medical/healing system.
 - Building production queues are basic and do not yet provide queue UI, cancellation, or per-unit production progress.
-- More complete combat rules, projectile simulation, line-of-sight checks for ranged attacks, damage timing, and animation integration.
+- Physical projectile simulation for ranged units, Siege engines and Guard Towers, with visible in-flight shots, travel time, target validation, and terrain collision.
+- Line-of-fire checks prevent shots passing through forests, rock, water, walls and occupied building tiles; blocked lanes force units to reposition before firing. Siege shots have a slower, heavier travel profile.
 - More robust pathfinding, terrain-aware formations, and multi-unit collision resolution.
 - RTS command UI and touch gesture refinement.
 - More advanced technology trees, distinct unit classes, siege logic, and scenario-specific AI personalities.
