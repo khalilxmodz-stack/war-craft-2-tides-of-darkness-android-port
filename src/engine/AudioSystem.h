@@ -13,7 +13,7 @@ public:
  std::size_t effectCount() const noexcept { return files_.size(); }
 private:
  std::vector<std::string> files_;
- std::unordered_map<std::string, SDL_AudioStream*> streams_;
+ SDL_AudioStream* stream_{};
  std::size_t nextEffect_{};
 };
 }
