@@ -8,11 +8,27 @@ set(SDL_STATIC ON CACHE BOOL "" FORCE)
 set(SDL_TEST OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(SDL3 GIT_REPOSITORY https://github.com/libsdl-org/SDL.git GIT_TAG release-3.2.10 GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(SDL3)
-add_executable(warcraft2_port src/main.cpp src/engine/Game.cpp src/engine/Map.cpp src/engine/UnitSystem.cpp src/engine/Economy.cpp src/engine/ResourceSystem.cpp src/engine/BuildingSystem.cpp src/engine/StrategicAI.cpp)
-target_include_directories(warcraft2_port PRIVATE src)
-target_link_libraries(warcraft2_port PRIVATE SDL3::SDL3)
+set(WC2_ENGINE_SOURCES
+ src/main.cpp
+ src/engine/Game.cpp
+ src/engine/Map.cpp
+ src/engine/UnitSystem.cpp
+ src/engine/Economy.cpp
+ src/engine/ResourceSystem.cpp
+ src/engine/BuildingSystem.cpp
+ src/engine/StrategicAI.cpp
+)
+if(ANDROID)
+ add_library(main SHARED ${WC2_ENGINE_SOURCES})
+ set(WC2_TARGET main)
+else()
+ add_executable(warcraft2_port ${WC2_ENGINE_SOURCES})
+ set(WC2_TARGET warcraft2_port)
+endif()
+target_include_directories(${WC2_TARGET} PRIVATE src)
+target_link_libraries(${WC2_TARGET} PRIVATE SDL3::SDL3)
 include(CTest)
-if(BUILD_TESTING)
+if(BUILD_TESTING AND NOT ANDROID)
  add_executable(map_test tests/map_test.cpp src/engine/Map.cpp)
  target_include_directories(map_test PRIVATE src)
  target_compile_options(map_test PRIVATE -UNDEBUG)
