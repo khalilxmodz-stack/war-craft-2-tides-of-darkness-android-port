@@ -41,3 +41,4 @@ bool BuildingSystem::updateProduction(std::vector<Unit>&units,Map&map){
  if(!spawned.empty())units.insert(units.end(),spawned.begin(),spawned.end());
  return changed;
 }
+} // namespace wc2
