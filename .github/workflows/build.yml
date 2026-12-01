@@ -44,6 +44,11 @@ jobs:
           gradle-version: '8.9'
       - name: Extract Warcraft II graphics
         run: python3 tools/extract_dosbox_assets.py DOSBOX_WAR2.ZIP android/app/src/main/assets/warcraft2
+      - name: Prepare external asset folder and validate loader layout
+        run: |
+          mkdir -p android/app/src/main/assets/files_wr2/warcraft2/sprites android/app/src/main/assets/files_wr2/warcraft2/tiles
+          test -d android/app/src/main/assets/files_wr2/warcraft2/sprites
+          test -d android/app/src/main/assets/files_wr2/warcraft2/tiles
       - name: Build debug APK
         run: gradle --no-daemon -p android assembleDebug
       - name: Upload debug APK

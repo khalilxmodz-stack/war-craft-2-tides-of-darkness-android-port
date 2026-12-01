@@ -28,6 +28,14 @@ An open-source, experimental native C++ port project focused on bringing RTS gam
 - Building placement costs, multi-worker construction speed, worker assignment cleanup, and destroyed-building tile release.
 - Tile-based player Fog of War with hidden/explored/currently-visible states, scout/building vision radii, and rock-blocked visibility rays; hidden enemy units/buildings are not rendered.\n- AI doctrine priority corrected so tactical defense, recovery, fortification, preparation and assault choices are not overwritten by a fallback economy state.\n- Fog of War visibility regression tests cover reveal radius, explored memory, and rock occlusion.\n- Warcraft II DOS GRP unit/building sprites and winter terrain mini-tiles are converted to compact RGBA W2SP assets during APK packaging; SDL renders their frame offsets, nearest-neighbour pixels and unit animation frames.\n- Android native shared-library and Gradle APK build path, plus regression tests for WAR, GRP, palette transparency and W2SP conversion.\n- CMake build and automated unit tests.
 
+## External Android assets (`files_wr2`)
+
+On Android, the engine first checks its app-private persistent folder `files_wr2/warcraft2` for W2SP assets:
+- `sprites/<group>_00.w2sp` through `_07.w2sp`
+- `tiles/terrain_<name>.w2sp`
+
+The folder structure is created automatically using SDL persistent-storage APIs. Packaged `warcraft2` assets remain a fallback. W2DP files are not decoded by the current loader; convert them to W2SP before use.
+
 ## Build (desktop CI)
 ```bash
 cmake -S . -B build -G Ninja

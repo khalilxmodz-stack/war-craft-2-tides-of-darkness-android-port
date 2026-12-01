@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <vector>
+#include <string>
 namespace wc2 {
 namespace {
 const char* roleName(UnitRole role){
@@ -55,8 +56,19 @@ bool Game::initialize(){
  renderer_=SDL_CreateRenderer(window_,nullptr);
  if(!renderer_)return false;
  SDL_SetRenderVSync(renderer_,1);
- const bool graphicsLoaded=sprites_.load(renderer_);
- setStatus(graphicsLoaded?"Warcraft II graphics loaded":"Graphics assets missing; fallback visuals enabled");
+ // Prefer app-managed external assets under files_wr2/warcraft2; legacy bundled assets remain a fallback.
+ char* prefPath=SDL_GetPrefPath("Khalil","WarcraftII");
+ std::string externalRoot;
+ if(prefPath){
+  externalRoot=std::string(prefPath)+"files_wr2/warcraft2";
+  SDL_free(prefPath);
+  SDL_CreateDirectory(externalRoot.c_str());
+  SDL_CreateDirectory((externalRoot+"/sprites").c_str());
+  SDL_CreateDirectory((externalRoot+"/tiles").c_str());
+ }
+ const bool graphicsLoaded=!externalRoot.empty()&&sprites_.load(renderer_,externalRoot)
+   ?true:sprites_.load(renderer_,"warcraft2");
+ setStatus(graphicsLoaded?"Warcraft II graphics loaded":"files_wr2 assets not found; fallback visuals enabled");
  return true;
 }
 void Game::setStatus(const char*message){statusMessage_=message?message:"";statusTicks_=180;}
