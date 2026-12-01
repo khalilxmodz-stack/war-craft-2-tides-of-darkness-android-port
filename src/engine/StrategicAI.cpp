@@ -36,7 +36,7 @@ void StrategicAI::manageEconomy(Map&m,UnitSystem&u,ResourceSystem&r,Economy&e){
 }
 void StrategicAI::manageBase(Map&m,UnitSystem&u,Economy&e,BuildingSystem&b){
  int workers=roleCount(u,1,UnitRole::Worker),soldiers=roleCount(u,1,UnitRole::Soldier);
- auto place=[&](BuildingType type,int gc,int wc){if(e.stock().gold<gc||e.stock().wood<wc)return;for(int radius=1;radius<7;++radius)for(int dx=-radius;dx<=radius;++dx)for(int dy=-radius;dy<=radius;++dy){if(std::abs(dx)!=radius&&std::abs(dy)!=radius)continue;int x=baseX_+dx,y=baseY_+dy;if(x<0||y<0||x>=m.width()||y>=m.height()||!m.isWalkable(x,y)||b.occupied(x,y))continue;if(b.place(x,y,type,m,e)){int id=b.buildings().back().id;b.mutableBuildings().back().team=1;b.assignBuilder(id,u.mutableUnits(),m);return;}}};
+ auto place=[&](BuildingType type,int gc,int wc){if(e.stock().gold<gc||e.stock().wood<wc)return;bool builderAvailable=false;for(const auto&worker:u.units())if(worker.hp>0&&worker.team==1&&worker.role==UnitRole::Worker&&(worker.task==WorkerTask::Idle||worker.task==WorkerTask::Move)){builderAvailable=true;break;}if(!builderAvailable)return;for(int radius=1;radius<7;++radius)for(int dx=-radius;dx<=radius;++dx)for(int dy=-radius;dy<=radius;++dy){if(std::abs(dx)!=radius&&std::abs(dy)!=radius)continue;int x=baseX_+dx,y=baseY_+dy;if(x<0||y<0||x>=m.width()||y>=m.height()||!m.isWalkable(x,y)||b.occupied(x,y))continue;if(b.place(x,y,type,m,e)){int id=b.buildings().back().id;b.mutableBuildings().back().team=1;b.assignBuilder(id,u.mutableUnits(),m);return;}}};
  bool hallReady=false;for(const auto&v:b.buildings())if(v.team==1&&v.type==BuildingType::TownHall&&v.constructionProgress>=100)hallReady=true;
  if(!hallReady)return;
  int queuedWorkers=0,queuedSoldiers=0;
