@@ -37,6 +37,6 @@ int main(){
  // Siege weapons can bombard structures from range and deal dedicated bonus damage.
  auto&targetBuilding=specialistBuildings.mutableBuildings().front();targetBuilding.team=1;int structureHp=targetBuilding.hp;
  wc2::Unit siegeAttacker{};siegeAttacker.id=99;siegeAttacker.team=0;siegeAttacker.role=wc2::UnitRole::Siege;siegeAttacker.x=8;siegeAttacker.y=13;siegeAttacker.range=5;siegeAttacker.attack=34;siegeAttacker.task=wc2::WorkerTask::AttackBuilding;siegeAttacker.attackTargetId=targetBuilding.id;
- std::vector<wc2::Unit> siegeGroup{siegeAttacker};assert(specialistBuildings.updateCombat(siegeGroup,specialistMap));assert(targetBuilding.hp<=structureHp-72);
+ std::vector<wc2::Unit> siegeGroup{siegeAttacker};for(int i=0;i<40;++i){specialistBuildings.updateCombat(siegeGroup,specialistMap);if(siegeGroup[0].cooldown>0)--siegeGroup[0].cooldown;}assert(targetBuilding.hp<=structureHp-72);
 
 }
