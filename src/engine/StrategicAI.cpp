@@ -29,7 +29,7 @@ void StrategicAI::bootstrap(Map&m,UnitSystem&u,Economy&e,BuildingSystem&b){
 void StrategicAI::updateIntel(const Map&m,const UnitSystem&u,const BuildingSystem&b){
  const int w=m.width(),h=m.height();if(int(explored_.size())!=w*h){explored_.assign(w*h,0);visible_.assign(w*h,0);}
  std::fill(visible_.begin(),visible_.end(),0);
- for(const auto&v:u.units())if(v.hp>0&&v.team==1){int radius=v.role==UnitRole::Worker?4:6;for(int y=std::max(0,v.y-radius);y<=std::min(h-1,v.y+radius);++y)for(int x=std::max(0,v.x-radius);x<=std::min(w-1,v.x+radius);++x)if(std::abs(x-v.x)+std::abs(y-v.y)<=radius){int i=y*w+x;visible_[i]=1;explored_[i]=1;}}
+ for(const auto&v:u.units())if(v.hp>0&&v.team==1){int radius=v.role==UnitRole::Worker?4:v.role==UnitRole::Scout?10:v.role==UnitRole::Siege?5:7;for(int y=std::max(0,v.y-radius);y<=std::min(h-1,v.y+radius);++y)for(int x=std::max(0,v.x-radius);x<=std::min(w-1,v.x+radius);++x)if(std::abs(x-v.x)+std::abs(y-v.y)<=radius){int i=y*w+x;visible_[i]=1;explored_[i]=1;}}
  auto remember=[&](int id,int x,int y,bool building,BuildingType type){int i=y*w+x;if(i<0||i>=int(visible_.size())||!visible_[i])return;auto it=std::find_if(contacts_.begin(),contacts_.end(),[&](const Contact&c){return c.id==id&&c.building==building;});if(it==contacts_.end())contacts_.push_back({id,x,y,int(tick_),building,type});else{it->x=x;it->y=y;it->lastSeen=int(tick_);it->type=type;}};
  for(const auto&v:u.units())if(v.hp>0&&v.team==0)remember(v.id,v.x,v.y,false,BuildingType::TownHall);
  for(const auto&v:b.buildings())if(v.hp>0&&v.team==0)remember(v.id,v.x,v.y,true,v.type);
