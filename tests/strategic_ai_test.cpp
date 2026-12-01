@@ -65,7 +65,7 @@ int main(){
  memoryAI.update(memoryMap,memoryUnits,memoryResources,memoryEconomy,memoryBuildings);
  auto enemyWorker=std::find_if(memoryUnits.mutableUnits().begin(),memoryUnits.mutableUnits().end(),[](const wc2::Unit&v){return v.team==0&&v.role==wc2::UnitRole::Worker;});
  auto enemySoldier=std::find_if(memoryUnits.mutableUnits().begin(),memoryUnits.mutableUnits().end(),[](const wc2::Unit&v){return v.team==0&&v.role==wc2::UnitRole::Soldier;});
- assert(enemyWorker!=memoryUnits.mutableUnits().end()&&enemySoldier!=memoryUnits.mutableUnits().end());enemyWorker->x=6;enemyWorker->y=6;enemySoldier->x=memoryUnits.mutableUnits()[1].x;enemySoldier->y=memoryUnits.mutableUnits()[1].y;
+ assert(enemyWorker!=memoryUnits.mutableUnits().end()&&enemySoldier!=memoryUnits.mutableUnits().end());enemyWorker->x=6;enemyWorker->y=6;enemySoldier->x=18;enemySoldier->y=10;
  for(int i=0;i<12;++i)memoryAI.update(memoryMap,memoryUnits,memoryResources,memoryEconomy,memoryBuildings);
  assert(memoryAI.playerSupplyPressureMemory()>0);assert(memoryAI.playerAggressionMemory()>0);
 
