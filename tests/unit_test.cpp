@@ -26,6 +26,18 @@ int main(){
  actors[3].hp=0;
  for(int i=0;i<3;++i)ai.update(arena,rs,economy);
  assert(actors[1].task==wc2::WorkerTask::Idle||actors[1].attackTargetId!=actors[3].id);
+ // Weighted routing should prefer a slightly longer open corridor over costly forest.
+ wc2::Map terrain(12,8);for(int y=0;y<8;++y)for(int x=0;x<12;++x)terrain.set(x,y,wc2::TileType::Grass);
+ for(int x=4;x<=7;++x)terrain.set(x,3,wc2::TileType::Forest);
+ wc2::UnitSystem pathUnits;auto&pathActors=pathUnits.mutableUnits();for(auto&v:pathActors)v.hp=0;
+ pathActors[1].hp=pathActors[1].maxHp=80;pathActors[1].x=1;pathActors[1].y=3;pathActors[1].role=wc2::UnitRole::Soldier;
+ assert(pathUnits.selectAt(1,3));assert(pathUnits.pathCost(pathActors[1],10,3,terrain)<=110);
+ assert(pathUnits.orderMove(10,3,terrain));for(const auto&step:pathActors[1].path)assert(terrain.at(step.first,step.second).type!=wc2::TileType::Forest);
+ // Archers keep their range while pursuing and attacking mobile targets.
+ wc2::UnitSystem ranged;auto&rangedActors=ranged.mutableUnits();rangedActors[1].role=wc2::UnitRole::Archer;rangedActors[1].range=4;rangedActors[1].attack=20;
+ assert(ranged.selectAt(rangedActors[1].x,rangedActors[1].y));int rangedTargetHp=rangedActors[3].hp;
+ assert(ranged.orderAttack(rangedActors[3].id,m));for(int i=0;i<120;++i)ranged.update(m,rs,economy);
+ assert(rangedActors[3].hp<rangedTargetHp);
  // Worker gathering test.
  assert(u.selectAt(12,5));m.set(13,5,wc2::TileType::Forest);assert(u.orderGather(13,5,m,rs,economy));for(int i=0;i<60;i++)u.update(m,rs,economy);assert(economy.stock().wood>=325);
 }
