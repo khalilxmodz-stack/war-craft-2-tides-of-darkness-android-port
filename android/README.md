@@ -14,7 +14,7 @@ gradle --no-daemon -p android :app:assembleDebug
 ```
 
 The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
-The GitHub Actions workflow performs the extraction and APK build automatically.
+The GitHub Actions workflow builds and uploads the debug APK without converting or bundling external game textures.
 
 The converter reads Warcraft II `MAINDAT.WAR` palette, GRP animation and terrain
 mini-tile entries, then writes compact RGBA W2SP frames. The APK bundles only the
