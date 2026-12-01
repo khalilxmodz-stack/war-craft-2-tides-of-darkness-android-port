@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <cmath>
 #include <limits>
 namespace wc2 {
 UnitSystem::UnitSystem(){units_.push_back({1,5,5,5,5,false,false,60,60,{},0,UnitRole::Worker,4,1,0});units_.push_back({2,7,5,7,5,false,false,80,80,{},0,UnitRole::Soldier,12,1,0});units_.push_back({3,6,7,6,7,false,false,80,80,{},0,UnitRole::Soldier,12,1,0});units_.push_back({4,15,10,15,10,false,false,80,80,{},1,UnitRole::Soldier,10,1,0});}
