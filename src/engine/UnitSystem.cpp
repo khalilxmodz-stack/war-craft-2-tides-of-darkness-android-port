@@ -45,7 +45,7 @@ void UnitSystem::update(Map&m,ResourceSystem&rs,Economy&playerEconomy,Economy&en
     int bx=-1,by=-1,best=std::numeric_limits<int>::max();std::vector<std::pair<int,int>>bp;
     for(int ax=target->x-u.range;ax<=target->x+u.range;++ax)for(int ay=target->y-u.range;ay<=target->y+u.range;++ay){
      if(std::abs(ax-target->x)+std::abs(ay-target->y)>u.range||ax<0||ay<0||ax>=m.width()||ay>=m.height()||!m.isWalkable(ax,ay)||occupied(ax,ay,u.id))continue;
-     std::vector<std::pair<int,int>>p;if(findPath(u,ax,ay,m,p)&&int(p.size())<best){best=int(p.size());bx=ax;by=ay;bp=std::move(p);}
+     std::vector<std::pair<int,int>>p;if(findPath(u,ax,ay,m,p)){int route=pathCost(u,ax,ay,m);if(route<best){best=route;bx=ax;by=ay;bp=std::move(p);}}
     }
     if(bx<0){u.moving=false;u.path.clear();}else{u.targetX=bx;u.targetY=by;u.path=std::move(bp);u.moving=!u.path.empty();}
    }
