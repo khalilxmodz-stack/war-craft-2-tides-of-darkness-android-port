@@ -1,5 +1,6 @@
 #include "engine/StrategicAI.h"
 #include <cassert>
+#include <algorithm>
 int main(){
  wc2::Map map(40,30);for(int y=0;y<map.height();++y)for(int x=0;x<map.width();++x)map.set(x,y,wc2::TileType::Grass);
  map.set(25,15,wc2::TileType::Gold);map.set(24,15,wc2::TileType::Forest);
@@ -24,4 +25,20 @@ int main(){
  assert(targets.place(10,10,wc2::BuildingType::Barracks,targetMap,targetEconomy));auto&enemyBase=targets.mutableBuildings().back();enemyBase.team=1;enemyBase.constructionProgress=100;
  auto&attacker=actors.mutableUnits()[1];attacker.x=9;attacker.y=10;attacker.team=0;attacker.task=wc2::WorkerTask::AttackBuilding;attacker.attackTargetId=enemyBase.id;attacker.cooldown=0;int baseHp=enemyBase.hp;
  for(int i=0;i<4;++i){attacker.cooldown=0;targets.updateCombat(actors.mutableUnits(),targetMap);}assert(enemyBase.hp<baseHp);
+
+ // Tactical doctrine: protect exposed workers and withdraw critically wounded troops.
+ wc2::Map tacticalMap(40,30);for(int y=0;y<tacticalMap.height();++y)for(int x=0;x<tacticalMap.width();++x)tacticalMap.set(x,y,wc2::TileType::Grass);
+ wc2::UnitSystem tacticalUnits;wc2::ResourceSystem tacticalResources;wc2::Economy tacticalPlayer,tacticalEnemy;wc2::BuildingSystem tacticalBuildings;wc2::StrategicAI tacticalAI;
+ tacticalAI.update(tacticalMap,tacticalUnits,tacticalResources,tacticalEnemy,tacticalBuildings);
+ auto workerIt=std::find_if(tacticalUnits.mutableUnits().begin(),tacticalUnits.mutableUnits().end(),[](const wc2::Unit&v){return v.team==1&&v.role==wc2::UnitRole::Worker;});
+ assert(workerIt!=tacticalUnits.mutableUnits().end());
+ auto enemyIt=std::find_if(tacticalUnits.mutableUnits().begin(),tacticalUnits.mutableUnits().end(),[](const wc2::Unit&v){return v.team==0&&v.role==wc2::UnitRole::Soldier;});
+ assert(enemyIt!=tacticalUnits.mutableUnits().end());enemyIt->x=workerIt->x+1;enemyIt->y=workerIt->y;
+ for(int i=0;i<8;++i)tacticalAI.update(tacticalMap,tacticalUnits,tacticalResources,tacticalEnemy,tacticalBuildings);
+ assert(tacticalAI.retreatingWorkers()>=1);
+ auto wounded=std::find_if(tacticalUnits.mutableUnits().begin(),tacticalUnits.mutableUnits().end(),[](const wc2::Unit&v){return v.team==1&&v.role==wc2::UnitRole::Soldier;});
+ assert(wounded!=tacticalUnits.mutableUnits().end());wounded->hp=20;wounded->task=wc2::WorkerTask::Idle;
+ for(int i=0;i<8;++i)tacticalAI.update(tacticalMap,tacticalUnits,tacticalResources,tacticalEnemy,tacticalBuildings);
+ assert(wounded->task==wc2::WorkerTask::Retreat||wounded->moving);
+
 }

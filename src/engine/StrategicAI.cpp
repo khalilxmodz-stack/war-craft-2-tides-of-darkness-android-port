@@ -16,7 +16,7 @@ void StrategicAI::update(Map&m,UnitSystem&u,ResourceSystem&r,Economy&e,BuildingS
  ++tick_;if(!initialized_)bootstrap(m,u,e,b);updateIntel(m,u,b);adaptStrategy(u,b,e);
  if(tick_%10==0)manageEconomy(m,u,r,e);
  if(tick_%24==0)manageBase(m,u,e,b);
- if(tick_%8==0)manageArmy(m,u,b);
+ if(tick_%8==0){manageTactics(m,u,b);manageArmy(m,u,b);}
  if(tick_%360==0&&tick_>lastResearchTick_){if(b.researchUpgrade(1,u.mutableUnits(),e))lastResearchTick_=tick_;}
 }
 void StrategicAI::bootstrap(Map&m,UnitSystem&u,Economy&e,BuildingSystem&b){
@@ -30,9 +30,9 @@ void StrategicAI::updateIntel(const Map&m,const UnitSystem&u,const BuildingSyste
  const int w=m.width(),h=m.height();if(int(explored_.size())!=w*h){explored_.assign(w*h,0);visible_.assign(w*h,0);}
  std::fill(visible_.begin(),visible_.end(),0);
  for(const auto&v:u.units())if(v.hp>0&&v.team==1){int radius=v.role==UnitRole::Worker?4:6;for(int y=std::max(0,v.y-radius);y<=std::min(h-1,v.y+radius);++y)for(int x=std::max(0,v.x-radius);x<=std::min(w-1,v.x+radius);++x)if(std::abs(x-v.x)+std::abs(y-v.y)<=radius){int i=y*w+x;visible_[i]=1;explored_[i]=1;}}
- auto remember=[&](int id,int x,int y,bool building){int i=y*w+x;if(i<0||i>=int(visible_.size())||!visible_[i])return;auto it=std::find_if(contacts_.begin(),contacts_.end(),[&](const Contact&c){return c.id==id&&c.building==building;});if(it==contacts_.end())contacts_.push_back({id,x,y,int(tick_),building});else{it->x=x;it->y=y;it->lastSeen=int(tick_);}};
- for(const auto&v:u.units())if(v.hp>0&&v.team==0)remember(v.id,v.x,v.y,false);
- for(const auto&v:b.buildings())if(v.hp>0&&v.team==0)remember(v.id,v.x,v.y,true);
+ auto remember=[&](int id,int x,int y,bool building,BuildingType type){int i=y*w+x;if(i<0||i>=int(visible_.size())||!visible_[i])return;auto it=std::find_if(contacts_.begin(),contacts_.end(),[&](const Contact&c){return c.id==id&&c.building==building;});if(it==contacts_.end())contacts_.push_back({id,x,y,int(tick_),building,type});else{it->x=x;it->y=y;it->lastSeen=int(tick_);it->type=type;}};
+ for(const auto&v:u.units())if(v.hp>0&&v.team==0)remember(v.id,v.x,v.y,false,BuildingType::TownHall);
+ for(const auto&v:b.buildings())if(v.hp>0&&v.team==0)remember(v.id,v.x,v.y,true,v.type);
  contacts_.erase(std::remove_if(contacts_.begin(),contacts_.end(),[&](const Contact&c){return int(tick_)-c.lastSeen>360;}),contacts_.end());
 }
 void StrategicAI::adaptStrategy(const UnitSystem&u,const BuildingSystem&b,const Economy&e){
@@ -96,6 +96,88 @@ void StrategicAI::manageBase(Map&m,UnitSystem&u,Economy&e,BuildingSystem&b){
  if(walls<wallLimit&&workers>=3){static const int ring[][2]={{-5,-5},{-3,-5},{-1,-5},{1,-5},{3,-5},{5,-5},{-5,5},{-3,5},{-1,5},{1,5},{3,5},{5,5},{-5,-3},{-5,-1},{-5,1},{-5,3},{5,-3},{5,-1},{5,1},{5,3}};int index=(walls*3)%20;for(int n=0;n<20&&walls<wallLimit;++n){int k=(index+n)%20;int x=baseX_+ring[k][0],y=baseY_+ring[k][1];if(x>=0&&y>=0&&x<m.width()&&y<m.height()&&place(BuildingType::Wall,x,y)){++walls;if(n>=2)break;}}}
  if(soldiers+queuedS<std::clamp(5+playerPower_/8,5,12))for(const auto&v:b.buildings())if(v.hp>0&&v.team==1&&v.type==BuildingType::Barracks&&v.constructionProgress>=100){b.trainUnit(v.id,UnitRole::Soldier,e);break;}
 }
+
+void StrategicAI::manageTactics(Map&m,UnitSystem&u,BuildingSystem&b){
+ retreatingWorkers_=0;retreatingSoldiers_=0;
+ int bx=baseX_,by=baseY_;
+ for(const auto&v:b.buildings())if(v.hp>0&&v.team==1&&v.type==BuildingType::TownHall){bx=v.x;by=v.y;break;}
+ auto nearestEnemy=[&](const Unit&unit,int radius)->Unit*{
+  Unit*found=nullptr;int best=radius+1;
+  for(auto&enemy:u.mutableUnits())if(enemy.hp>0&&enemy.team==0){
+   int d=std::abs(enemy.x-unit.x)+std::abs(enemy.y-unit.y);
+   if(d<best){best=d;found=&enemy;}
+  }
+  return found;
+ };
+ auto safeRetreat=[&](Unit&unit,int radius)->bool{
+  int tx=-1,ty=-1,best=-99999;
+  for(int y=std::max(1,by-radius);y<=std::min(m.height()-2,by+radius);++y)
+   for(int x=std::max(1,bx-radius);x<=std::min(m.width()-2,bx+radius);++x){
+    if(!m.isWalkable(x,y)||b.occupied(x,y))continue;
+    bool occupied=false;for(const auto&other:u.units())if(other.hp>0&&other.id!=unit.id&&other.x==x&&other.y==y){occupied=true;break;}
+    if(occupied)continue;
+    int enemyDistance=99;for(const auto&enemy:u.units())if(enemy.hp>0&&enemy.team==0)enemyDistance=std::min(enemyDistance,std::abs(enemy.x-x)+std::abs(enemy.y-y));
+    int baseDistance=std::abs(x-bx)+std::abs(y-by);
+    int score=enemyDistance*5-baseDistance*2;
+    if(score>best){best=score;tx=x;ty=y;}
+   }
+  if(tx<0)return false;
+  if(unit.x==tx&&unit.y==ty){unit.moving=false;unit.path.clear();return true;}
+  if(!issueMove(u,unit.id,tx,ty,m))return false;
+  Unit*again=byId(u,unit.id);if(again){again->task=WorkerTask::Retreat;again->attackTargetId=-1;}
+  return true;
+ };
+ // Workers abandon exposed orders instead of being sacrificed to a nearby raid.
+ for(auto&worker:u.mutableUnits())if(worker.hp>0&&worker.team==1&&worker.role==UnitRole::Worker){
+  Unit*threat=nearestEnemy(worker,5);
+  if(threat&&worker.task!=WorkerTask::Retreat){
+   worker.task=WorkerTask::Idle;worker.resourceX=worker.resourceY=-1;worker.gatherTimer=0;
+   safeRetreat(worker,5);
+  }
+  if(worker.task==WorkerTask::Retreat){
+   ++retreatingWorkers_;
+   if(!worker.moving&&std::abs(worker.x-bx)+std::abs(worker.y-by)<=6){
+    Unit*near=nearestEnemy(worker,6);
+    if(!near){worker.task=WorkerTask::Idle;worker.resourceX=worker.resourceY=-1;}
+   }
+  }
+ }
+ // Low-health troops disengage, regroup at the base, and recover before rejoining.
+ for(auto&soldier:u.mutableUnits())if(soldier.hp>0&&soldier.team==1&&soldier.role==UnitRole::Soldier){
+  Unit*threat=nearestEnemy(soldier,4);
+  bool critical=soldier.hp*100<=soldier.maxHp*35;
+  if((critical||soldier.task==WorkerTask::Retreat)&&soldier.task!=WorkerTask::Retreat){
+   soldier.task=WorkerTask::Idle;soldier.attackTargetId=-1;soldier.path.clear();soldier.moving=false;
+   safeRetreat(soldier,4);
+  }
+  if(soldier.task==WorkerTask::Retreat){
+   ++retreatingSoldiers_;
+   bool safe=!nearestEnemy(soldier,6);
+   if(!soldier.moving&&safe){
+    if(tick_!=unsigned(lastTacticalHealTick_)){soldier.hp=std::min(soldier.maxHp,soldier.hp+2);}
+    if(soldier.hp*100>=soldier.maxHp*70){soldier.task=WorkerTask::Idle;soldier.attackTargetId=-1;}
+   }
+  }else if(threat&&soldier.task==WorkerTask::Idle){
+   // The escort assignment below handles the first responders.
+  }
+ }
+ lastTacticalHealTick_=int(tick_);
+ // Escort the most exposed worker with a small response team; keep the rest defending the base.
+ Unit*exposed=nullptr;Unit*raider=nullptr;int exposure=99;
+ for(auto&worker:u.mutableUnits())if(worker.hp>0&&worker.team==1&&worker.role==UnitRole::Worker){
+  Unit*enemy=nearestEnemy(worker,6);if(!enemy)continue;
+  int d=std::abs(enemy->x-worker.x)+std::abs(enemy->y-worker.y);
+  if(d<exposure){exposure=d;exposed=&worker;raider=enemy;}
+ }
+ if(exposed&&raider){
+  int assigned=0;
+  for(auto&soldier:u.mutableUnits())if(soldier.hp>0&&soldier.team==1&&soldier.role==UnitRole::Soldier&&soldier.task!=WorkerTask::Retreat){
+   if(soldier.task!=WorkerTask::Idle&&soldier.task!=WorkerTask::Scout)continue;
+   if(issueAttack(u,soldier.id,raider->id,m)&&++assigned>=2)break;
+  }
+ }
+}
+
 void StrategicAI::manageArmy(Map&m,UnitSystem&u,BuildingSystem&b){
  int bx=baseX_,by=baseY_;for(const auto&v:b.buildings())if(v.hp>0&&v.team==1&&v.type==BuildingType::TownHall){bx=v.x;by=v.y;break;}
  Unit*threat=nullptr;int nearest=999;for(auto&v:u.mutableUnits())if(v.hp>0&&v.team==0){int d=std::abs(v.x-bx)+std::abs(v.y-by);if(d<nearest){nearest=d;threat=&v;}}
@@ -108,10 +190,26 @@ void StrategicAI::manageArmy(Map&m,UnitSystem&u,BuildingSystem&b){
  if(defend){for(auto&s:u.mutableUnits())if(s.hp>0&&s.team==1&&s.role==UnitRole::Soldier&&(s.task==WorkerTask::Idle||s.task==WorkerTask::Scout)&&!s.moving)issueAttack(u,s.id,threat->id,m);return;}
  if(strategy_!=AIStrategy::Assault||army<3)return;
  if(tick_-lastWaveTick_<240)return;
- ++waveNumber_;lastWaveTick_=tick_;int targetId=-1;Contact*target=nullptr;int best=-9999;
- for(auto&c:contacts_){int age=int(tick_)-c.lastSeen;int score=(c.building?100:40)-age/4;if(score>best){best=score;target=&c;}}
- if(target){if(target->building){for(const auto&v:b.buildings())if(v.id==target->id&&v.hp>0&&v.team==0){targetId=v.id;break;}}
-  else if(byId(u,target->id))targetId=target->id;}
+ ++waveNumber_;lastWaveTick_=tick_;int targetId=-1;Contact*target=nullptr;int best=-99999;int localArmy=0;
+ for(const auto&s:u.units())if(s.hp>0&&s.team==1&&s.role==UnitRole::Soldier&&std::abs(s.x-bx)+std::abs(s.y-by)<14)++localArmy;
+ for(auto&c:contacts_){
+  int age=int(tick_)-c.lastSeen;if(age>180)continue;
+  int score=0;int defenders=0;
+  for(const auto&enemy:u.units())if(enemy.hp>0&&enemy.team==0&&std::abs(enemy.x-c.x)+std::abs(enemy.y-c.y)<=6&&enemy.role==UnitRole::Soldier)++defenders;
+  if(c.building){
+   switch(c.type){case BuildingType::TownHall:score=145;break;case BuildingType::Barracks:score=125;break;case BuildingType::TechCenter:score=118;break;case BuildingType::Farm:score=105;break;case BuildingType::GuardTower:score=72;break;case BuildingType::Wall:score=12;break;}
+   score-=defenders*24;
+   int towerThreat=0;for(const auto&enemyBuilding:b.buildings())if(enemyBuilding.hp>0&&enemyBuilding.team==0&&enemyBuilding.type==BuildingType::GuardTower&&std::abs(enemyBuilding.x-c.x)+std::abs(enemyBuilding.y-c.y)<=7)++towerThreat;
+   score-=towerThreat*30;
+  }else score=40+(c.type==BuildingType::Barracks?0:0);
+  score-=age/3;
+  if(defenders>=localArmy&&localArmy<4)score-=100;
+  if(score>best){best=score;target=&c;}
+ }
+ if(target&&best>5){
+  if(target->building){for(const auto&v:b.buildings())if(v.id==target->id&&v.hp>0&&v.team==0){targetId=v.id;break;}}
+  else if(byId(u,target->id))targetId=target->id;
+ }
  int rallyX=std::clamp(bx+ (bx<m.width()/2?5:-5),1,m.width()-2),rallyY=std::clamp(by+ (by<m.height()/2?4:-4),1,m.height()-2);
  int slot=0;for(auto&s:u.mutableUnits())if(s.hp>0&&s.team==1&&s.role==UnitRole::Soldier&&(s.task==WorkerTask::Idle||s.task==WorkerTask::Scout)&&!s.moving){
   if(targetId>=0&&target&&!target->building)issueAttack(u,s.id,targetId,m);
