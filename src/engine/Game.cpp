@@ -230,6 +230,7 @@ void Game::run(){
    }
   }
   ai_.update(map_,units_,resources_,aiEconomy_,buildings_);
+ std::vector<int> visionSources,visionRadii;for(const auto&u:units_.units())if(u.hp>0&&u.team==0){visionSources.push_back(u.y*map_.width()+u.x);visionRadii.push_back(u.role==UnitRole::Scout?9:u.role==UnitRole::Archer?6:u.role==UnitRole::Siege?5:5);}for(const auto&b:buildings_.buildings())if(b.hp>0&&b.team==0){visionSources.push_back(b.y*map_.width()+b.x);visionRadii.push_back(b.type==BuildingType::GuardTower?8:5);}fog_.update(map_,visionSources,visionRadii);
   units_.update(map_,resources_,economy_,aiEconomy_);
   buildings_.updateConstruction(units_.mutableUnits(),map_);
   buildings_.updateProduction(units_.mutableUnits(),map_);
@@ -250,8 +251,10 @@ void Game::render(){
   const auto color=terrain[int(map_.at(mx,my).type)];SDL_SetRenderDrawColor(renderer_,color.r,color.g,color.b,color.a);
   SDL_FRect tile{float(x*tileSize_),float(y*tileSize_),float(tileSize_),float(tileSize_)};SDL_RenderFillRect(renderer_,&tile);
   SDL_SetRenderDrawColor(renderer_,std::max(0,int(color.r)-15),std::max(0,int(color.g)-15),std::max(0,int(color.b)-15),255);SDL_RenderRect(renderer_,&tile);
+  const auto visibility=fog_.at(mx,my);if(visibility==Visibility::Hidden){SDL_SetRenderDrawColor(renderer_,5,7,12,255);SDL_RenderFillRect(renderer_,&tile);}else if(visibility==Visibility::Explored){SDL_SetRenderDrawColor(renderer_,10,12,18,150);SDL_RenderFillRect(renderer_,&tile);}
  }
  for(const auto&building:buildings_.buildings()){
+  if(building.team==1&&!fog_.visible(building.x,building.y))continue;
   if(building.hp<=0||building.x<cameraX_||building.y<cameraY_||building.x>=cameraX_+cols||building.y>=cameraY_+rows)continue;
   SDL_FRect rect{float((building.x-cameraX_)*tileSize_+2),float((building.y-cameraY_)*tileSize_+2),float(tileSize_-4),float(tileSize_-4)};
   const SDL_Color color=building.team==1?SDL_Color{185,55,55,255}:building.type==BuildingType::TownHall?SDL_Color{180,155,70,255}:building.type==BuildingType::Barracks?SDL_Color{155,85,60,255}:building.type==BuildingType::GuardTower?SDL_Color{80,125,205,255}:building.type==BuildingType::Wall?SDL_Color{115,115,120,255}:building.type==BuildingType::TechCenter?SDL_Color{100,130,190,255}:SDL_Color{185,165,85,255};
@@ -262,6 +265,7 @@ void Game::render(){
   if(building.id==selectedBuildingId_){SDL_SetRenderDrawColor(renderer_,255,255,255,255);SDL_RenderRect(renderer_,&rect);}
  }
  for(const auto&unit:units_.units()){
+  if(unit.team==1&&!fog_.visible(unit.x,unit.y))continue;
   if(unit.hp<=0||unit.x<cameraX_||unit.y<cameraY_||unit.x>=cameraX_+cols||unit.y>=cameraY_+rows)continue;
   SDL_FRect rect{float((unit.x-cameraX_)*tileSize_+tileSize_/4),float((unit.y-cameraY_)*tileSize_+tileSize_/4),float(tileSize_/2),float(tileSize_/2)};
   SDL_Color color=unit.team==1?SDL_Color{190,45,45,255}:roleColor(unit.role);
