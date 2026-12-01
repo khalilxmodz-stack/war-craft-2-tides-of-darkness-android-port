@@ -58,4 +58,15 @@ int main(){
  assert(commander.waveNumber()>0);
  assert(commander.planStage()!=wc2::AttackPlanStage::Idle||commander.completedPlans()>0||commander.planRevisions()>0);
 
+ // Tactical memory learns repeated raids and enemy pressure around resource tiles.
+ wc2::Map memoryMap(32,24);for(int y=0;y<memoryMap.height();++y)for(int x=0;x<memoryMap.width();++x)memoryMap.set(x,y,wc2::TileType::Grass);
+ memoryMap.set(6,6,wc2::TileType::Gold);memoryMap.set(7,6,wc2::TileType::Forest);
+ wc2::UnitSystem memoryUnits;wc2::ResourceSystem memoryResources;wc2::Economy memoryEconomy;wc2::BuildingSystem memoryBuildings;wc2::StrategicAI memoryAI;
+ memoryAI.update(memoryMap,memoryUnits,memoryResources,memoryEconomy,memoryBuildings);
+ auto enemyWorker=std::find_if(memoryUnits.mutableUnits().begin(),memoryUnits.mutableUnits().end(),[](const wc2::Unit&v){return v.team==0&&v.role==wc2::UnitRole::Worker;});
+ auto enemySoldier=std::find_if(memoryUnits.mutableUnits().begin(),memoryUnits.mutableUnits().end(),[](const wc2::Unit&v){return v.team==0&&v.role==wc2::UnitRole::Soldier;});
+ assert(enemyWorker!=memoryUnits.mutableUnits().end()&&enemySoldier!=memoryUnits.mutableUnits().end());enemyWorker->x=6;enemyWorker->y=6;enemySoldier->x=memoryUnits.mutableUnits()[1].x;enemySoldier->y=memoryUnits.mutableUnits()[1].y;
+ for(int i=0;i<12;++i)memoryAI.update(memoryMap,memoryUnits,memoryResources,memoryEconomy,memoryBuildings);
+ assert(memoryAI.playerSupplyPressureMemory()>0);assert(memoryAI.playerAggressionMemory()>0);
+
 }
