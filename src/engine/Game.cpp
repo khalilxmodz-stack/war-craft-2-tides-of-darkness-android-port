@@ -175,7 +175,7 @@ bool Game::queueTraining(UnitRole role,BuildingType producerType){
  if(!buildings_.trainUnit(chosen,role,economy_)){setStatus("Cannot train: check resources, technology or queue space");return false;}
  selectedBuildingId_=chosen;
  char message[80];std::snprintf(message,sizeof(message),"Queued %s at %s",roleName(role),buildingName(producerType));
- setStatus(message);return true;
+ setStatus(message);audio_.playEffect();return true;
 }
 void Game::handleMapSelection(float x0,float y0,float x1,float y1){
  int w=0,h=0;if(!renderer_)return;SDL_GetRenderOutputSize(renderer_,&w,&h);
@@ -253,8 +253,10 @@ void Game::handleTap(float px,float py,bool right){
  }
  Unit*target=units_.at(tx,ty);
  if(target&&target->team!=0&&units_.selectedCount()>0){
-  if(units_.orderAttackSelected(target->id,map_))setStatus("Selected combat units attacking target");audio_.playEffect();
-  else setStatus("No combat units in selection");
+  if(units_.orderAttackSelected(target->id,map_)){
+   setStatus("Selected combat units attacking target");
+   audio_.playEffect();
+  }else setStatus("No combat units in selection");
   return;
  }
  if(target&&target->team==0){
