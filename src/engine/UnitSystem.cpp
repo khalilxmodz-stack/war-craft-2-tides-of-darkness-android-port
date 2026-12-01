@@ -37,8 +37,23 @@ void UnitSystem::update(Map&m,ResourceSystem&rs,Economy&e){
     if(bx<0){u.moving=false;u.path.clear();}else{u.targetX=bx;u.targetY=by;u.path=std::move(bp);u.moving=!u.path.empty();}
    }
   }else if(u.task==WorkerTask::Idle&&!u.moving){
-   Unit*near=nullptr;int best=6;for(auto&v:units_)if(v.hp>0&&v.team!=u.team){int d=std::abs(u.x-v.x)+std::abs(u.y-v.y);if(d<best){best=d;near=&v;}}
-   if(near&&best<=5){u.task=WorkerTask::Attack;u.attackTargetId=near->id;}
+   // Acquire only targets that can actually be reached. Prefer enemy soldiers
+   // over workers at equal distance so defenders react to immediate threats.
+   Unit*near=nullptr;int bestScore=999;int bestX=-1,bestY=-1;
+   std::vector<std::pair<int,int>>bestPath;
+   for(auto&v:units_)if(v.hp>0&&v.team!=u.team){
+    int distance=std::abs(u.x-v.x)+std::abs(u.y-v.y);
+    if(distance>5)continue;
+    int rolePenalty=v.role==UnitRole::Worker?3:0;
+    int score=distance+rolePenalty;
+    if(score>=bestScore)continue;
+    for(int ax=v.x-1;ax<=v.x+1;++ax)for(int ay=v.y-1;ay<=v.y+1;++ay){
+     if(std::abs(ax-v.x)+std::abs(ay-v.y)!=1||ax<0||ay<0||ax>=m.width()||ay>=m.height()||!m.isWalkable(ax,ay)||occupied(ax,ay,u.id))continue;
+     std::vector<std::pair<int,int>>candidate;
+     if(findPath(u,ax,ay,m,candidate)){near=&v;bestScore=score;bestX=ax;bestY=ay;bestPath=std::move(candidate);}
+    }
+   }
+   if(near){u.task=WorkerTask::Attack;u.attackTargetId=near->id;u.targetX=bestX;u.targetY=bestY;u.path=std::move(bestPath);u.moving=!u.path.empty();}
   }
  }
  // Workers and other non-combat tasks retain their behavior.
