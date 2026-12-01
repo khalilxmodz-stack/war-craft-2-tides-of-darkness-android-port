@@ -70,11 +70,15 @@ def convert_all(source: Path, output: Path):
                 if not (1<=count<=512 and 1<=cw<=1024 and 1<=ch<=1024 and 6+count*8<=len(payload)): continue
                 try: canvas_w,canvas_h,frames=decode_grp_complete(payload)
                 except ValueError as exc:
-                    manifest["unconverted_grp_candidates"].append({"archive":archive_name,"entry":index,"reason":str(exc)})
+                    raw_dir=output/"unconverted";raw_dir.mkdir(parents=True,exist_ok=True)
+                    raw_name=f"{Path(archive_name).stem.lower()}_{index:03d}.bin"
+                    (raw_dir/raw_name).write_bytes(payload)
+                    manifest["unconverted_grp_candidates"].append({"archive":archive_name,"entry":index,
+                        "reason":str(exc),"raw_file":f"unconverted/{raw_name}"})
                     continue
                 key=f"{Path(archive_name).stem.lower()}_{index:03d}"
                 for fi,(x,y,w,h,indices) in enumerate(frames):
-                    write_w2sp(sprites/f"{key}_{fi:03d}.w2sp",w,h,canvas_w,canvas_h,x,y,to_rgba(indices,palette))
+                    write_w2sp(sprites/f"{key}_{fi:03d}.w2sp",w,h,canvas_w,canvas_h,x,y,to_rgba(indices,palette,"orc" if index in {46,48,50,52,54,135,137,143,161,170} else "human"))
                 manifest["graphics"].append({"archive":archive_name,"entry":index,"key":key,
                     "canvas":[canvas_w,canvas_h],"frames":len(frames),"first_file":f"sprites/{key}_000.w2sp"})
         # Existing renderer key aliases, retaining every available frame.
