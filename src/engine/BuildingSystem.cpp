@@ -21,16 +21,38 @@ bool BuildingSystem::assignBuilder(int id,std::vector<Unit>&units,const Map&map)
  }return false;
 }
 bool BuildingSystem::updateConstruction(std::vector<Unit>&units,Map&){bool changed=false;for(auto&b:buildings_)if(b.hp>0&&b.constructionProgress<100){Unit*builder=nullptr;for(auto&u:units)if(u.hp>0&&u.role==UnitRole::Worker&&u.team==b.team&&u.task==WorkerTask::Build&&u.resourceX==b.x&&u.resourceY==b.y){builder=&u;break;}if(!builder||builder->moving||std::abs(builder->x-b.x)+std::abs(builder->y-b.y)!=1)continue;b.constructionProgress=std::min(100,b.constructionProgress+1);changed=true;if(b.constructionProgress>=100){builder->task=WorkerTask::Idle;builder->resourceX=builder->resourceY=-1;}}return changed;}
-bool BuildingSystem::trainUnit(int id,UnitRole role,Economy&e){for(auto&b:buildings_)if(b.id==id&&b.hp>0&&b.constructionProgress>=100){if(b.type==BuildingType::Barracks&&role==UnitRole::Soldier){if(!e.spend(100,50))return false;++b.queueCount;return true;}if(b.type==BuildingType::TownHall&&role==UnitRole::Worker){if(!e.spend(75,0))return false;++b.queueCount;return true;}}return false;}
+bool BuildingSystem::trainUnit(int id,UnitRole role,Economy&e){
+ for(auto&b:buildings_)if(b.id==id&&b.hp>0&&b.constructionProgress>=100){
+  int gold=0,wood=0;bool allowed=false;
+  if(b.type==BuildingType::TownHall&&role==UnitRole::Worker){gold=75;allowed=true;}
+  if(b.type==BuildingType::Barracks)switch(role){
+   case UnitRole::Soldier:gold=100;wood=50;allowed=true;break;
+   case UnitRole::Archer:gold=125;wood=75;allowed=true;break;
+   case UnitRole::Siege:gold=220;wood=180;allowed=true;break;
+   case UnitRole::Scout:gold=90;wood=35;allowed=true;break;
+   default:break;
+  }
+  if(!allowed||!e.spend(gold,wood))return false;
+  b.productionQueue.push_back(role);b.queueCount=int(b.productionQueue.size());return true;
+ }return false;
+}
 bool BuildingSystem::updateProduction(std::vector<Unit>&units,Map&map){
- bool changed=false;std::vector<Unit>spawned;for(auto&b:buildings_)if(b.hp>0&&(b.type==BuildingType::Barracks||b.type==BuildingType::TownHall)&&b.constructionProgress>=100&&b.queueCount>0){if(++b.productionProgress<100)continue;b.productionProgress=0;int sx=-1,sy=-1;
+ bool changed=false;std::vector<Unit>spawned;for(auto&b:buildings_)if(b.hp>0&&(b.type==BuildingType::Barracks||b.type==BuildingType::TownHall)&&b.constructionProgress>=100&&!b.productionQueue.empty()){if(++b.productionProgress<100)continue;b.productionProgress=0;int sx=-1,sy=-1;
   for(int radius=1;radius<=2&&sx<0;++radius)for(int dx=-radius;dx<=radius&&sx<0;++dx)for(int dy=-radius;dy<=radius&&sx<0;++dy){if(std::abs(dx)+std::abs(dy)!=radius)continue;int x=b.x+dx,y=b.y+dy;if(x<0||y<0||x>=map.width()||y>=map.height()||!map.isWalkable(x,y))continue;bool blocked=std::any_of(units.begin(),units.end(),[&](const Unit&u){return u.hp>0&&u.x==x&&u.y==y;})||std::any_of(spawned.begin(),spawned.end(),[&](const Unit&u){return u.x==x&&u.y==y;});if(!blocked){sx=x;sy=y;}}
-  if(sx>=0){int id=1;for(const auto&u:units)id=std::max(id,u.id+1);for(const auto&u:spawned)id=std::max(id,u.id+1);Unit unit{};unit.id=id;unit.x=unit.targetX=sx;unit.y=unit.targetY=sy;unit.team=b.team;int level=techLevel(b.team);if(b.type==BuildingType::TownHall){unit.role=UnitRole::Worker;unit.hp=unit.maxHp=60+level*5;unit.attack=4+level;}else{unit.role=UnitRole::Soldier;unit.hp=unit.maxHp=80+level*10;unit.attack=12+level*2;}unit.range=1;spawned.push_back(unit);--b.queueCount;changed=true;}else b.productionProgress=99;
+  if(sx>=0){int id=1;for(const auto&u:units)id=std::max(id,u.id+1);for(const auto&u:spawned)id=std::max(id,u.id+1);Unit unit{};unit.id=id;unit.x=unit.targetX=sx;unit.y=unit.targetY=sy;unit.team=b.team;unit.role=b.productionQueue.front();int level=techLevel(b.team);
+ switch(unit.role){
+  case UnitRole::Worker:unit.hp=unit.maxHp=60+level*5;unit.attack=4+level;unit.range=1;break;
+  case UnitRole::Soldier:unit.hp=unit.maxHp=80+level*10;unit.attack=12+level*2;unit.range=1;break;
+  case UnitRole::Archer:unit.hp=unit.maxHp=58+level*5;unit.attack=10+level*2;unit.range=4;break;
+  case UnitRole::Siege:unit.hp=unit.maxHp=125+level*8;unit.attack=34+level*4;unit.range=5;break;
+  case UnitRole::Scout:unit.hp=unit.maxHp=68+level*5;unit.attack=8+level;unit.range=2;break;
+ }
+ spawned.push_back(unit);b.productionQueue.pop_front();b.queueCount=int(b.productionQueue.size());changed=true;}else b.productionProgress=99;
  }
  if(!spawned.empty())units.insert(units.end(),spawned.begin(),spawned.end());return changed;
 }
 bool BuildingSystem::updateCombat(std::vector<Unit>&units,Map&map){
- bool changed=false;for(auto&u:units)if(u.hp>0&&u.task==WorkerTask::AttackBuilding){auto target=std::find_if(buildings_.begin(),buildings_.end(),[&](const Building&v){return v.id==u.attackTargetId&&v.hp>0&&v.team!=u.team;});if(target==buildings_.end()){u.task=WorkerTask::Idle;u.attackTargetId=-1;continue;}if(std::abs(u.x-target->x)+std::abs(u.y-target->y)==1&&u.cooldown<=0){target->hp=std::max(0,target->hp-(u.attack+2));u.cooldown=12;changed=true;if(target->hp==0){map.set(target->x,target->y,TileType::Grass);u.task=WorkerTask::Idle;u.attackTargetId=-1;}}}
+ bool changed=false;for(auto&u:units)if(u.hp>0&&u.task==WorkerTask::AttackBuilding){auto target=std::find_if(buildings_.begin(),buildings_.end(),[&](const Building&v){return v.id==u.attackTargetId&&v.hp>0&&v.team!=u.team;});if(target==buildings_.end()){u.task=WorkerTask::Idle;u.attackTargetId=-1;continue;}if(std::abs(u.x-target->x)+std::abs(u.y-target->y)<=u.range&&u.cooldown<=0){target->hp=std::max(0,target->hp-(u.attack+2));u.cooldown=12;changed=true;if(target->hp==0){map.set(target->x,target->y,TileType::Grass);u.task=WorkerTask::Idle;u.attackTargetId=-1;}}}
  for(auto&b:buildings_)if(b.hp>0&&b.type==BuildingType::GuardTower&&b.constructionProgress>=100){if(b.cooldown>0){--b.cooldown;continue;}Unit*target=nullptr;int best=6;for(auto&u:units)if(u.hp>0&&u.team!=b.team){int d=std::abs(u.x-b.x)+std::abs(u.y-b.y);if(d<=best){best=d;target=&u;}}if(target){target->hp=std::max(0,target->hp-(18+techLevel(b.team)*2));b.cooldown=18;changed=true;}}return changed;
 }
 bool BuildingSystem::researchUpgrade(int team,std::vector<Unit>&units,Economy&e){if(team<0||team>1)return false;bool ready=false;for(const auto&b:buildings_)if(b.hp>0&&b.team==team&&b.type==BuildingType::TechCenter&&b.constructionProgress>=100)ready=true;if(!ready||techLevels_[team]>=4||!e.spend(180+techLevels_[team]*80,140+techLevels_[team]*50))return false;++techLevels_[team];for(auto&u:units)if(u.hp>0&&u.team==team){u.maxHp+=10;u.hp=std::min(u.maxHp,u.hp+10);u.attack+=2;}return true;}
