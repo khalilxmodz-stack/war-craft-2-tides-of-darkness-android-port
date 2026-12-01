@@ -39,7 +39,7 @@ ctest --test-dir build --output-on-failure
 CI configures, builds, and runs project tests. The repository remains an evolving port/prototype; it is not yet a complete recreation of Warcraft II.
 
 ## Current limitations / roadmap
-- Strategic AI is an initial playable layer, not feature-complete: commander plans use deterministic heuristic scoring and phase timers; full terrain-cost path planning, multi-axis squad manoeuvres, and deeper opponent behavior modelling remain future work.  resource depletion is tile-based, and building choices/army composition are fixed heuristics rather than a technology-aware planner. Each faction now has an independent resource stockpile.
+- Strategic AI is an initial playable layer, not feature-complete: commander plans use deterministic heuristic scoring and phase timers; advanced terrain-cost path planning, coordinated multi-axis manoeuvres against moving formations, and deeper opponent behavior modelling remain future work.  resource depletion is tile-based, and building choices/army composition are fixed heuristics rather than a technology-aware planner. Each faction now has an independent resource stockpile.
 - Remaining AI work includes deeper multi-axis manoeuvres against mobile targets, squad-specific formations and target doctrine, siege line-of-fire/obstruction rules, and a full player-facing fog-of-war rendering layer. Current tactical recovery is a lightweight prototype rule, not a full medical/healing system.
 - Building production queues are basic and do not yet provide queue UI, cancellation, or per-unit production progress.
 - More complete combat rules, projectile simulation, line-of-sight checks for ranged attacks, damage timing, and animation integration.
