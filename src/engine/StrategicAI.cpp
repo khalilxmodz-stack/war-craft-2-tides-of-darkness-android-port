@@ -65,17 +65,20 @@ bool StrategicAI::issueAttack(UnitSystem&u,int id,int target,Map&m){
 }
 bool StrategicAI::issueBuildingAttack(UnitSystem&u,int id,int buildingId,int x,int y,const Map&m,BuildingSystem&b,int flank){
  Unit*s=byId(u,id);if(!s)return false;
- // Assign units to different cardinal approach lanes so the force surrounds structures.
  static constexpr int dirs[4][2]={{0,-1},{1,0},{0,1},{-1,0}};
  int bx=-1,by=-1,best=std::numeric_limits<int>::max();
- for(int offset=0;offset<4;++offset){int side=(offset+(flank%4))%4;int tx=x+dirs[side][0],ty=y+dirs[side][1];
-  if(tx<0||ty<0||tx>=m.width()||ty>=m.height()||!m.isWalkable(tx,ty))continue;
+ for(int distance=1;distance<=std::max(1,s->range);++distance)for(int offset=0;offset<4;++offset){
+  int side=(offset+(flank%4))%4,tx=x+dirs[side][0]*distance,ty=y+dirs[side][1]*distance;
+  if(tx<0||ty<0||tx>=m.width()||ty>=m.height()||!m.isWalkable(tx,ty)||b.occupied(tx,ty))continue;
   bool occupied=false;for(const auto&other:u.units())if(other.hp>0&&other.id!=id&&other.x==tx&&other.y==ty){occupied=true;break;}if(occupied)continue;
-  int terrainPenalty=m.at(tx,ty).type==TileType::Forest?-2:0;
-  int route=u.pathCost(*s,tx,ty,m);int score=route+terrainPenalty+(offset==0?0:offset*2);
+  int route=u.pathCost(*s,tx,ty,m);if(route>=std::numeric_limits<int>::max()/8)continue;
+  int terrain=m.at(tx,ty).type==TileType::Forest?(s->range>1?5:-4):0;
+  int score=route+terrain+offset*2+distance;
   if(score<best){best=score;bx=tx;by=ty;}
  }
- if(bx<0)return false;if(s->x!=bx||s->y!=by){if(!issueMove(u,id,bx,by,m))return false;}s=byId(u,id);s->task=WorkerTask::AttackBuilding;s->attackTargetId=buildingId;s->targetX=bx;s->targetY=by;return true;
+ if(bx<0)return false;
+ if(s->x!=bx||s->y!=by){if(!issueMove(u,id,bx,by,m))return false;}
+ s=byId(u,id);if(!s)return false;s->task=WorkerTask::AttackBuilding;s->attackTargetId=buildingId;s->targetX=bx;s->targetY=by;return true;
 }
 void StrategicAI::manageEconomy(Map&m,UnitSystem&u,ResourceSystem&r,Economy&e){
  int goldWorkers=0,woodWorkers=0;
