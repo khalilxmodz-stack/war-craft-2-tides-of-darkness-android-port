@@ -43,5 +43,20 @@ try:
                 if index < 8:
                     print(f"    entry {index}: offset={offset} flags=0x{flags:02x} unpacked={unpacked_size}")
             print(f"    768-byte palette candidates: {palettes}")
+            probe = [2, 3, 4, 5, 10, 18, *range(33, 64), *range(80, 120), 251, 314, 315, 316, 317, 318, 319]
+            for index in probe:
+                if index >= count:
+                    continue
+                offset = unpack_from("<I", data, 8 + index * 4)[0]
+                if offset == 0xffffffff or offset + 4 > len(data):
+                    continue
+                descriptor = unpack_from("<I", data, offset)[0]
+                raw = data[offset + 4:offset + 20]
+                if index in (2, 3, 4, 5, 10, 18, 251, 314, 315, 316, 317, 318, 319):
+                    print(f"    probe {index}: size={descriptor & 0x00ffffff} data={raw.hex(' ')}")
+                elif len(raw) >= 6:
+                    frames, width, height = unpack_from("<HHH", raw, 0)
+                    if frames and frames <= 256 and width and height and width <= 512 and height <= 512:
+                        print(f"    possible sprite {index}: frames={frames} canvas={width}x{height}")
 except BadZipFile as exc:
     raise SystemExit(f"Invalid ZIP archive: {exc}")
