@@ -59,6 +59,11 @@ jobs:
           grep -q 'MINIMUM_EXPECTED_RUN_MS' android/app/src/main/java/org/warcraft2/prototype/WarcraftSDLActivity.java
           grep -q 'WarcraftSDLActivity' android/app/src/main/AndroidManifest.xml
           grep -q 'getExternalMediaDirs' src/engine/Game.cpp
+          grep -q 'Game::initialize FAILED' src/main.cpp
+          grep -q 'SDL_CreateRenderer failed' src/engine/Game.cpp
+          grep -q 'Game loop received SDL_EVENT_QUIT' src/engine/Game.cpp
+          grep -q 'logNative' android/app/src/main/java/org/warcraft2/prototype/CrashDiagnostics.java
+          grep -q 'JNI_OnLoad' src/main.cpp
           grep -q 'Android/media/org.warcraft2.prototype/Warcraft2' src/engine/Game.cpp
           grep -q 'ndkVersion.*27.2.12479018' android/app/build.gradle
           grep -q 'abiFilters.*arm64-v8a.*armeabi-v7a' android/app/build.gradle

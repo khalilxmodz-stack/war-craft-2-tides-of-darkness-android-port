@@ -99,6 +99,10 @@ public final class CrashDiagnostics {
         }
     }
 
+    public static void logNative(String message) {
+        log("NATIVE: " + (message == null ? "(null)" : message));
+    }
+
     public static void log(String message) {
         String line = timestamp() + "  " + message + "\n";
         Log.i(TAG, message);

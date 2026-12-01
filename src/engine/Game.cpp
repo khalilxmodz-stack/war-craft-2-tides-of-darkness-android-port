@@ -94,11 +94,27 @@ void debugText(SDL_Renderer*renderer,float x,float y,const char*value,SDL_Color 
 }
 }
 bool Game::initialize(){
- if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS))return false;
+ wc2Diagnostic("Game::initialize: calling SDL_Init.");
+ if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){
+  const char*error=SDL_GetError();
+  wc2Diagnostic((std::string("SDL_Init failed: ")+(error?error:"unknown")).c_str());
+  return false;
+ }
+ wc2Diagnostic("Game::initialize: SDL_Init succeeded; creating window.");
  window_=SDL_CreateWindow("Warcraft II - RTS",960,640,SDL_WINDOW_RESIZABLE);
- if(!window_)return false;
+ if(!window_){
+  const char*error=SDL_GetError();
+  wc2Diagnostic((std::string("SDL_CreateWindow failed: ")+(error?error:"unknown")).c_str());
+  return false;
+ }
+ wc2Diagnostic("Game::initialize: window created; creating renderer.");
  renderer_=SDL_CreateRenderer(window_,nullptr);
- if(!renderer_)return false;
+ if(!renderer_){
+  const char*error=SDL_GetError();
+  wc2Diagnostic((std::string("SDL_CreateRenderer failed: ")+(error?error:"unknown")).c_str());
+  return false;
+ }
+ wc2Diagnostic("Game::initialize: renderer created successfully.");
  SDL_SetRenderVSync(renderer_,1);
  // Load user-managed textures from Android's visible app media directory first.
  // The folder is shared with file managers: Android/media/org.warcraft2.prototype/Warcraft2.
@@ -234,10 +250,14 @@ void Game::handleTap(float px,float py,bool right){
  else{units_.clearSelection();selectedBuildingId_=-1;}
 }
 void Game::run(){
+ wc2Diagnostic(running_ ? "Game::run entered with running_=true." : "Game::run entered with running_=false.");
  SDL_Event event{};
  while(running_){
   while(SDL_PollEvent(&event)){
-   if(event.type==SDL_EVENT_QUIT)running_=false;
+   if(event.type==SDL_EVENT_QUIT){
+    wc2Diagnostic("Game loop received SDL_EVENT_QUIT; setting running_=false.");
+    running_=false;
+   }
    else if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat){
     switch(event.key.key){
      case SDLK_ESCAPE:if(buildMode_){buildMode_=false;setStatus("Build mode cancelled");}else running_=false;break;
@@ -331,6 +351,7 @@ void Game::run(){
   if(statusTicks_>0)--statusTicks_;
   SDL_Delay(16);
  }
+ wc2Diagnostic("Game::run loop exited.");
 }
 void Game::render(){
  SDL_SetRenderDrawColor(renderer_,18,25,35,255);SDL_RenderClear(renderer_);
