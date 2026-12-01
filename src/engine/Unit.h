@@ -3,6 +3,6 @@
 #include <utility>
 namespace wc2 {
 enum class UnitRole { Worker, Soldier };
-enum class WorkerTask { Idle, Move, GatherWood, GatherGold, Build };
-struct Unit { int id{}; int x{},y{}; int targetX{},targetY{}; bool selected{}; bool moving{}; int hp{60},maxHp{60}; std::vector<std::pair<int,int>> path; int team{0}; UnitRole role{UnitRole::Soldier}; int attack{8},range{1},cooldown{}; WorkerTask task{WorkerTask::Idle}; int resourceX{-1},resourceY{-1},gatherTimer{}; };
+enum class WorkerTask { Idle, Move, Attack, GatherWood, GatherGold, Build };
+struct Unit { int id{}; int x{},y{}; int targetX{},targetY{}; bool selected{}; bool moving{}; int hp{60},maxHp{60}; std::vector<std::pair<int,int>> path; int team{0}; UnitRole role{UnitRole::Soldier}; int attack{8},range{1},cooldown{}; WorkerTask task{WorkerTask::Idle}; int resourceX{-1},resourceY{-1},gatherTimer{}; int attackTargetId{-1}; };
 }
