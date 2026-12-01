@@ -30,7 +30,7 @@ ctest --test-dir build --output-on-failure
 CI configures, builds, and runs project tests. The repository remains an evolving port/prototype; it is not yet a complete recreation of Warcraft II.
 
 ## Current limitations / roadmap
-- Strategic AI is an initial playable layer, not feature-complete: both factions currently draw from the same economy stock, resource depletion is tile-based, and building choices/army composition are fixed heuristics rather than a technology-aware planner.
+- Strategic AI is an initial playable layer, not feature-complete: resource depletion is tile-based, and building choices/army composition are fixed heuristics rather than a technology-aware planner. Each faction now has an independent resource stockpile.
 - Defensive structures, scouting, fog-of-war intelligence, threat scoring, multi-worker task allocation, independent faction economies, and adaptive difficulty remain future work.
 - Building production queues are basic and do not yet provide queue UI, cancellation, or multiple unit types per structure.
 - More complete combat rules, ranged attack behavior, damage timing, and animation integration.
