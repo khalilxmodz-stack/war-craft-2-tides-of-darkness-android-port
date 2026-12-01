@@ -9,10 +9,11 @@ namespace wc2 {
 class Game {
 public: bool initialize(); void run(); void shutdown();
 private:
- void render(); void clampCamera(int viewW,int viewH);
+ void render(); void clampCamera(int viewW,int viewH); void handleTap(float px,float py,bool right=false);
  SDL_Window* window_{}; SDL_Renderer* renderer_{}; Map map_{64,48}; UnitSystem units_;
  Economy economy_; ResourceSystem resources_; BuildingSystem buildings_;
  bool running_{true}; int cameraX_{},cameraY_{}; float zoom_{1.0f}; int tileSize_{32};
  bool buildMode_{}; BuildingType buildingChoice_{BuildingType::Farm};
+ bool fingerDragging_{}; float fingerStartX_{},fingerStartY_{},fingerLastX_{},fingerLastY_{};
 };
 }
