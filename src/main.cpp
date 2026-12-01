@@ -6,13 +6,19 @@
 #include <mutex>
 
 #if defined(__ANDROID__)
+#include <android/log.h>
 #include <jni.h>
 #include <SDL3/SDL_system.h>
 #endif
 
 void wc2Diagnostic(const char* message) {
+    const char* safeMessage = message != nullptr ? message : "(null)";
 #if defined(__ANDROID__)
-    // Persist native messages without relying on SDL's JNI bridge.
+    // Write to Android Logcat first. This works even when file access or the
+    // SDL-to-Java callback is unavailable during native startup.
+    __android_log_print(ANDROID_LOG_INFO, "Warcraft2Native", "%s", safeMessage);
+
+    // Keep the direct shared-media file path as a fast persistent path.
     static std::mutex diagnosticMutex;
     {
         std::lock_guard<std::mutex> lock(diagnosticMutex);
@@ -21,7 +27,7 @@ void wc2Diagnostic(const char* message) {
             "ab");
         if (file != nullptr) {
             std::fputs("NATIVE: ", file);
-            std::fputs(message != nullptr ? message : "(null)", file);
+            std::fputs(safeMessage, file);
             std::fputc('\n', file);
             std::fflush(file);
             std::fclose(file);
@@ -29,38 +35,55 @@ void wc2Diagnostic(const char* message) {
         }
     }
 
-    // Use the live SDL Activity instead of JNI_OnLoad/class-loader caching.
-    // SDL owns the current Activity and exposes it after WarcraftSDLActivity starts.
+    // If the shared path is unavailable, ask the live SDL Activity to append
+    // the same message using its already-initialized Java diagnostics writer.
     JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
     jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
     if (env == nullptr || activity == nullptr) {
-        SDL_Log("[Warcraft2] Native diagnostic bridge unavailable: env/activity is null. %s",
-            message != nullptr ? message : "(null)");
+        __android_log_print(ANDROID_LOG_ERROR, "Warcraft2Native",
+            "Java diagnostics bridge unavailable: env=%p activity=%p",
+            static_cast<void*>(env), static_cast<void*>(activity));
         return;
     }
 
     jclass activityClass = env->GetObjectClass(activity);
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        __android_log_print(ANDROID_LOG_ERROR, "Warcraft2Native",
+            "GetObjectClass(Activity) raised a JNI exception.");
+        activityClass = nullptr;
+    }
+
     jmethodID logMethod = activityClass == nullptr
         ? nullptr
         : env->GetMethodID(activityClass, "logNativeFromSDL", "(Ljava/lang/String;)V");
-
     if (env->ExceptionCheck()) {
         env->ExceptionClear();
+        __android_log_print(ANDROID_LOG_ERROR, "Warcraft2Native",
+            "Could not resolve WarcraftSDLActivity.logNativeFromSDL(String).");
+        logMethod = nullptr;
     }
 
     if (logMethod != nullptr) {
-        jstring javaMessage = env->NewStringUTF(message != nullptr ? message : "(null)");
-        if (javaMessage != nullptr) {
+        jstring javaMessage = env->NewStringUTF(safeMessage);
+        if (javaMessage == nullptr || env->ExceptionCheck()) {
+            if (env->ExceptionCheck()) {
+                env->ExceptionClear();
+            }
+            __android_log_print(ANDROID_LOG_ERROR, "Warcraft2Native",
+                "Could not allocate Java diagnostic message.");
+        } else {
             env->CallVoidMethod(activity, logMethod, javaMessage);
             if (env->ExceptionCheck()) {
                 env->ExceptionClear();
-                SDL_Log("[Warcraft2] Java diagnostic callback failed.");
+                __android_log_print(ANDROID_LOG_ERROR, "Warcraft2Native",
+                    "Java diagnostic callback threw an exception.");
             }
             env->DeleteLocalRef(javaMessage);
         }
     } else {
-        SDL_Log("[Warcraft2] Native diagnostic callback method was not found. %s",
-            message != nullptr ? message : "(null)");
+        __android_log_print(ANDROID_LOG_ERROR, "Warcraft2Native",
+            "Java diagnostic callback method is unavailable.");
     }
 
     if (activityClass != nullptr) {
@@ -68,7 +91,7 @@ void wc2Diagnostic(const char* message) {
     }
     env->DeleteLocalRef(activity);
 #else
-    SDL_Log("[Warcraft2] %s", message != nullptr ? message : "(null)");
+    SDL_Log("[Warcraft2] %s", safeMessage);
 #endif
 }
 
