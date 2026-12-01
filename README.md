@@ -22,7 +22,9 @@ An open-source, experimental native C++ port project focused on bringing RTS gam
 - Strategic AI regression tests for scouting intel, enemy contacts, tower combat, structure damage, technology upgrades, and faction economy isolation.
 - Town Hall worker production queue (75 gold per worker).
 - Barracks specialist queues: Soldier (100 gold / 50 wood), Archer (125 gold / 75 wood), Scout (90 gold / 35 wood), Siege (220 gold / 180 wood; requires a completed Tech Center).
-- The mobile bottom action bar adds dedicated Archer, Siege and Scout training slots after the existing research action; unit colors distinguish the three specialist classes.
+- The mobile RTS HUD now has labeled command buttons, live resource/selection status, and a selected-building production panel with construction/training progress and row-level queue cancellation.
+- Drag-box selection works with mouse and touch; group movement spreads units across distinct reachable tiles, group attack orders target enemy units, and two-finger gestures pan and zoom the battlefield.
+- Context commands send selected Workers to gather from resource tiles while selected combat units move to the same area; attack-move mode lets a group advance and acquire nearby threats.
 - Building placement costs, multi-worker construction speed, worker assignment cleanup, and destroyed-building tile release.
 - CMake build and automated unit tests.
 
@@ -39,7 +41,7 @@ ctest --test-dir build --output-on-failure
 CI configures, builds, and runs project tests. The repository remains an evolving port/prototype; it is not yet a complete recreation of Warcraft II.
 
 ## Current limitations / roadmap
-- Strategic AI is an initial playable layer, not feature-complete: commander plans use deterministic heuristic scoring and phase timers; advanced terrain-cost path planning, coordinated multi-axis manoeuvres against moving formations, and deeper opponent behavior modelling remain future work.  resource depletion is tile-based, and building choices/army composition are fixed heuristics rather than a technology-aware planner. Each faction now has an independent resource stockpile.
+- Strategic AI is an initial playable layer, not feature-complete: commander plans use deterministic heuristic scoring and phase timers; defense now raises guard-tower and melee production priorities under nearby combat pressure, while deeper opponent modeling and coordinated maneuvers against moving formations remain future work.  resource depletion is tile-based, and building choices/army composition are fixed heuristics rather than a technology-aware planner. Each faction now has an independent resource stockpile.
 - Remaining AI work includes deeper multi-axis manoeuvres against mobile targets, squad-specific formations and target doctrine, advanced projectile impact effects (splash damage, elevation and destructible cover), more nuanced unit-vs-unit body blocking, and a full player-facing fog-of-war rendering layer. Current tactical recovery is a lightweight prototype rule, not a full medical/healing system.
 - Selecting a friendly building opens a visual production panel showing construction progress, active training progress, role-colored queue entries, and tap-to-cancel queue controls with refunds.
 - Physical projectile simulation for ranged units, Siege engines and Guard Towers, with visible in-flight shots, travel time, target validation, and terrain collision.
@@ -48,7 +50,7 @@ CI configures, builds, and runs project tests. The repository remains an evolvin
 - Swept projectile-vs-unit collision resolves impacts along each frame's movement segment, including units that move into a shot lane after launch; allied units physically intercept shots without taking friendly-fire damage.
 - Siege bombardment now also checks moving-unit interception along the flight segment, so a unit can absorb a shell before it reaches the structure; terrain/building blockers still cancel obstructed shells.
 - More robust pathfinding, terrain-aware formations, and multi-unit collision resolution.
-- RTS command UI and touch gesture refinement.
+- Remaining UI work includes accessibility scaling, visual selection feedback polish, and additional gesture customization; core touch selection, two-finger pan/zoom, labeled commands, and production queue controls are implemented.
 - More advanced technology trees, distinct unit classes, siege logic, and scenario-specific AI personalities.
 - Audio, assets, campaign/mission content and compatibility validation.
 - Android packaging, performance profiling and device testing.

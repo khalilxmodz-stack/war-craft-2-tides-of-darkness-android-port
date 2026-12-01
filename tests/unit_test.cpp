@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "engine/Map.h"
 #include "engine/UnitSystem.h"
 #include "engine/ProjectileGeometry.h"

@@ -1,56 +1,338 @@
 #include "engine/Game.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdio>
+#include <vector>
 namespace wc2 {
-bool Game::initialize(){if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS))return false;window_=SDL_CreateWindow("Warcraft II — prototype",960,640,SDL_WINDOW_RESIZABLE);if(!window_)return false;renderer_=SDL_CreateRenderer(window_,nullptr);return renderer_!=nullptr;}
-void Game::clampCamera(int viewW,int viewH){int cols=std::max(1,viewW/tileSize_),rows=std::max(1,viewH/tileSize_);cameraX_=std::clamp(cameraX_,0,std::max(0,map_.width()-cols));cameraY_=std::clamp(cameraY_,0,std::max(0,map_.height()-rows));}
+namespace {
+const char* roleName(UnitRole role){
+ switch(role){case UnitRole::Worker:return "Worker";case UnitRole::Soldier:return "Soldier";case UnitRole::Archer:return "Archer";case UnitRole::Siege:return "Siege";case UnitRole::Scout:return "Scout";}
+ return "Unit";
+}
+const char* buildingName(BuildingType type){
+ switch(type){case BuildingType::TownHall:return "Town Hall";case BuildingType::Barracks:return "Barracks";case BuildingType::Farm:return "Farm";case BuildingType::GuardTower:return "Guard Tower";case BuildingType::Wall:return "Wall";case BuildingType::TechCenter:return "Tech Center";}
+ return "Building";
+}
+SDL_Color roleColor(UnitRole role){
+ switch(role){case UnitRole::Worker:return {85,185,95,255};case UnitRole::Soldier:return {225,190,65,255};case UnitRole::Archer:return {65,170,225,255};case UnitRole::Siege:return {205,105,55,255};case UnitRole::Scout:return {70,205,155,255};}
+ return {220,220,220,255};
+}
+void debugText(SDL_Renderer*renderer,float x,float y,const char*value,SDL_Color color={240,240,240,255}){
+ SDL_SetRenderDrawColor(renderer,color.r,color.g,color.b,color.a);
+ SDL_RenderDebugText(renderer,x,y,value);
+}
+}
+bool Game::initialize(){
+ if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS))return false;
+ window_=SDL_CreateWindow("Warcraft II - RTS",960,640,SDL_WINDOW_RESIZABLE);
+ if(!window_)return false;
+ renderer_=SDL_CreateRenderer(window_,nullptr);
+ if(!renderer_)return false;
+ SDL_SetRenderVSync(renderer_,1);
+ setStatus("Select units, drag a box, then tap a command");
+ return true;
+}
+void Game::setStatus(const char*message){statusMessage_=message?message:"";statusTicks_=180;}
+void Game::clampCamera(int viewW,int viewH){
+ const int cols=std::max(1,viewW/std::max(1,tileSize_));
+ const int rows=std::max(1,viewH/std::max(1,tileSize_));
+ cameraX_=std::clamp(cameraX_,0,std::max(0,map_.width()-cols));
+ cameraY_=std::clamp(cameraY_,0,std::max(0,map_.height()-rows));
+}
+bool Game::queueTraining(UnitRole role,BuildingType producerType){
+ int chosen=-1;
+ for(const auto&building:buildings_.buildings())if(building.id==selectedBuildingId_&&building.hp>0&&building.team==0&&building.type==producerType)chosen=building.id;
+ if(chosen<0)for(const auto&building:buildings_.buildings())if(building.hp>0&&building.team==0&&building.type==producerType&&building.constructionProgress>=100){chosen=building.id;break;}
+ if(chosen<0){setStatus(producerType==BuildingType::TownHall?"No completed Town Hall":"No completed Barracks");return false;}
+ if(!buildings_.trainUnit(chosen,role,economy_)){setStatus("Cannot train: check resources, technology or queue space");return false;}
+ selectedBuildingId_=chosen;
+ char message[80];std::snprintf(message,sizeof(message),"Queued %s at %s",roleName(role),buildingName(producerType));
+ setStatus(message);return true;
+}
+void Game::handleMapSelection(float x0,float y0,float x1,float y1){
+ int w=0,h=0;if(!renderer_)return;SDL_GetRenderOutputSize(renderer_,&w,&h);
+ if(w<=0||h<=0||tileSize_<=0)return;
+ const int left=std::clamp(int(std::floor(std::min(x0,x1)/tileSize_))+cameraX_,0,map_.width()-1);
+ const int right=std::clamp(int(std::floor(std::max(x0,x1)/tileSize_))+cameraX_,0,map_.width()-1);
+ const int top=std::clamp(int(std::floor(std::min(y0,y1)/tileSize_))+cameraY_,0,map_.height()-1);
+ const int bottom=std::clamp(int(std::floor(std::max(y0,y1)/tileSize_))+cameraY_,0,map_.height()-1);
+ const int count=units_.selectInRect(left,top,right,bottom,false);
+ selectedBuildingId_=-1;
+ char message[72];std::snprintf(message,sizeof(message),"%d friendly unit(s) selected",count);setStatus(message);
+}
+void Game::issueContextOrder(int tx,int ty){
+ if(units_.selectedCount()==0)return;
+ const auto tile=map_.at(tx,ty).type;
+ const bool resource=tile==TileType::Forest||tile==TileType::Gold;
+ auto&all=units_.mutableUnits();std::vector<bool>original;original.reserve(all.size());
+ for(const auto&unit:all)original.push_back(unit.selected);
+ if(resource){
+  for(auto&unit:all)unit.selected=unit.selected&&unit.role==UnitRole::Worker;
+  if(units_.selectedCount()>0)units_.orderGatherSelected(tx,ty,map_,resources_,economy_);
+ }
+ for(std::size_t i=0;i<all.size();++i)all[i].selected=original[i]&&(!resource||all[i].role!=UnitRole::Worker);
+ if(units_.selectedCount()>0)units_.orderMoveSelected(tx,ty,map_);
+ for(std::size_t i=0;i<all.size()&&i<original.size();++i)all[i].selected=original[i];
+ setStatus(resource?"Workers gather; combat units move to the area":"Group movement order issued");
+}
 void Game::handleTap(float px,float py,bool right){
  int w=0,h=0;if(renderer_)SDL_GetRenderOutputSize(renderer_,&w,&h);
  if(px<0||py<0||px>=w||py>=h||tileSize_<=0)return;
- const int panelX=std::max(8,w-178);
- if(!right&&px>=panelX&&py>=8&&py<142){
-  for(auto&b:buildings_.mutableBuildings())if(b.id==selectedBuildingId_&&b.team==0&&b.hp>0){
-   if(px>=panelX+138&&py>=38&&py<126){
-    const int index=int((py-38)/11);
-    if(index>=0&&std::size_t(index)<b.productionQueue.size())buildings_.cancelTraining(b.id,std::size_t(index),economy_);
+ const int panelX=std::max(8,w-202);
+ if(!right&&selectedBuildingId_>=0&&px>=panelX&&py>=8&&px<panelX+194&&py<158){
+  for(auto&building:buildings_.mutableBuildings())if(building.id==selectedBuildingId_&&building.team==0&&building.hp>0){
+   if(px>=panelX+158&&py>=48&&py<144){
+    const int index=int((py-48)/12);
+    if(index>=0&&std::size_t(index)<building.productionQueue.size()){
+     if(buildings_.cancelTraining(building.id,std::size_t(index),economy_))setStatus("Production queue item cancelled (50% refund)");
+    }
    }
    return;
   }
  }
- if(py>=h-54){
-  int slotWidth=std::max(18,std::min(40,(w-16)/13));int slot=int(px/slotWidth);
-  if(slot==0){commandMode_=0;buildMode_=false;}
-  else if(slot==1){commandMode_=1;buildMode_=false;}
-  else if(slot==2){buildMode_=false;buildingChoice_=BuildingType::Farm;buildMode_=true;}
-  else if(slot==3){buildMode_=false;buildingChoice_=BuildingType::Barracks;buildMode_=true;}
-  else if(slot==4){for(const auto&b:buildings_.buildings())if(b.team==0&&b.type==BuildingType::Barracks){buildings_.trainUnit(b.id,UnitRole::Soldier,economy_);selectedBuildingId_=b.id;break;}buildMode_=false;}
-  else if(slot==5){for(const auto&b:buildings_.buildings())if(b.team==0&&b.type==BuildingType::TownHall){buildings_.trainUnit(b.id,UnitRole::Worker,economy_);selectedBuildingId_=b.id;break;}buildMode_=false;}
-  else if(slot==6){buildingChoice_=BuildingType::GuardTower;buildMode_=true;}
-  else if(slot==7){buildingChoice_=BuildingType::Wall;buildMode_=true;}
-  else if(slot==8){buildingChoice_=BuildingType::TechCenter;buildMode_=true;}
-  else if(slot==9){buildings_.researchUpgrade(0,units_.mutableUnits(),economy_);buildMode_=false;}
-  else if(slot>=10&&slot<=12){UnitRole role=slot==10?UnitRole::Archer:slot==11?UnitRole::Siege:UnitRole::Scout;for(const auto&b:buildings_.buildings())if(b.team==0&&b.type==BuildingType::Barracks){buildings_.trainUnit(b.id,role,economy_);selectedBuildingId_=b.id;break;}buildMode_=false;}
+ const int slotWidth=std::max(18,std::min(44,(w-16)/13));
+ if(py>=h-54&&px>=8&&px<8+slotWidth*13){
+  const int slot=int((px-8)/slotWidth);
+  switch(slot){
+   case 0:commandMode_=0;buildMode_=false;setStatus("Selection mode: tap a unit or drag a selection box");break;
+   case 1:commandMode_=1;buildMode_=false;setStatus("Attack-move: tap a destination or enemy");break;
+   case 2:buildingChoice_=BuildingType::Farm;buildMode_=true;setStatus("Farm placement: tap a clear tile");break;
+   case 3:buildingChoice_=BuildingType::Barracks;buildMode_=true;setStatus("Barracks placement: tap a clear tile");break;
+   case 4:queueTraining(UnitRole::Soldier,BuildingType::Barracks);buildMode_=false;break;
+   case 5:queueTraining(UnitRole::Worker,BuildingType::TownHall);buildMode_=false;break;
+   case 6:buildingChoice_=BuildingType::GuardTower;buildMode_=true;setStatus("Guard Tower placement: tap a clear tile");break;
+   case 7:buildingChoice_=BuildingType::Wall;buildMode_=true;setStatus("Wall placement: tap a clear tile");break;
+   case 8:buildingChoice_=BuildingType::TechCenter;buildMode_=true;setStatus("Tech Center placement: tap a clear tile");break;
+   case 9:if(buildings_.researchUpgrade(0,units_.mutableUnits(),economy_))setStatus("Upgrade researched");else setStatus("Upgrade unavailable: Tech Center or resources required");buildMode_=false;break;
+   case 10:queueTraining(UnitRole::Archer,BuildingType::Barracks);buildMode_=false;break;
+   case 11:queueTraining(UnitRole::Siege,BuildingType::Barracks);buildMode_=false;break;
+   case 12:queueTraining(UnitRole::Scout,BuildingType::Barracks);buildMode_=false;break;
+   default:break;
+  }
   return;
  }
  const int tx=int(px/tileSize_)+cameraX_,ty=int(py/tileSize_)+cameraY_;
  if(tx<0||ty<0||tx>=map_.width()||ty>=map_.height())return;
- if(right||commandMode_==1){
-  auto type=map_.at(tx,ty).type;
-  if(units_.selected()&&units_.selected()->role==UnitRole::Worker&&(type==TileType::Forest||type==TileType::Gold))units_.orderGather(tx,ty,map_,resources_,economy_);
-  else if(units_.selected())units_.orderMove(tx,ty,map_);
+ if(buildMode_){
+  if(buildings_.place(tx,ty,buildingChoice_,map_,economy_)){
+   buildMode_=false;const int id=buildings_.buildings().back().id;
+   buildings_.assignBuilder(id,units_.mutableUnits(),map_);setStatus("Building placed; worker assigned when available");
+  }else setStatus("Cannot build here: blocked tile or insufficient resources");
   return;
  }
- if(buildMode_){if(buildings_.place(tx,ty,buildingChoice_,map_,economy_)){buildMode_=false;buildings_.assignBuilder(buildings_.buildings().back().id,units_.mutableUnits(),map_);}return;}
- auto*target=units_.at(tx,ty);auto*chosen=units_.selected();
- if(target&&chosen&&target->team!=chosen->team){units_.orderAttack(target->id,map_);return;}
- for(const auto&b:buildings_.buildings())if(b.hp>0&&b.x==tx&&b.y==ty){selectedBuildingId_=b.team==0?b.id:-1;for(auto&u:units_.mutableUnits())u.selected=false;return;}
- selectedBuildingId_=-1;
- if(!units_.selectAt(tx,ty))units_.orderMove(tx,ty,map_);
+ Unit*target=units_.at(tx,ty);
+ if(target&&target->team!=0&&units_.selectedCount()>0){
+  if(units_.orderAttackSelected(target->id,map_))setStatus("Selected combat units attacking target");
+  else setStatus("No combat units in selection");
+  return;
+ }
+ if(target&&target->team==0){
+  units_.selectAt(tx,ty);selectedBuildingId_=-1;
+  setStatus("Friendly unit selected");return;
+ }
+ for(const auto&building:buildings_.buildings())if(building.hp>0&&building.x==tx&&building.y==ty){
+  selectedBuildingId_=building.team==0?building.id:-1;units_.clearSelection();
+  setStatus(building.team==0?"Building selected - production panel opened":"Enemy building");return;
+ }
+ if(units_.selectedCount()>0&&(right||commandMode_==1||!target)){
+  issueContextOrder(tx,ty);return;
+ }
+ if(right)setStatus("Select friendly units before issuing an order");
+ else{units_.clearSelection();selectedBuildingId_=-1;}
 }
-void Game::run(){SDL_Event e{};while(running_){while(SDL_PollEvent(&e)){if(e.type==SDL_EVENT_QUIT||(e.type==SDL_EVENT_KEY_DOWN&&e.key.key==SDLK_ESCAPE))running_=false;else if(e.type==SDL_EVENT_KEY_DOWN&&!e.key.repeat){switch(e.key.key){case SDLK_W:case SDLK_UP:cameraY_-=2;break;case SDLK_S:case SDLK_DOWN:cameraY_+=2;break;case SDLK_A:case SDLK_LEFT:cameraX_-=2;break;case SDLK_D:case SDLK_RIGHT:cameraX_+=2;break;case SDLK_EQUALS:case SDLK_PLUS:zoom_=std::min(2.5f,zoom_+0.1f);break;case SDLK_MINUS:zoom_=std::max(0.5f,zoom_-0.1f);break;case SDLK_F:buildMode_=true;buildingChoice_=BuildingType::Farm;break;case SDLK_B:buildMode_=true;buildingChoice_=BuildingType::Barracks;break;case SDLK_H:buildMode_=true;buildingChoice_=BuildingType::TownHall;break;case SDLK_G:buildMode_=true;buildingChoice_=BuildingType::GuardTower;break;case SDLK_L:buildMode_=true;buildingChoice_=BuildingType::Wall;break;case SDLK_Y:buildMode_=true;buildingChoice_=BuildingType::TechCenter;break;case SDLK_U:buildings_.researchUpgrade(0,units_.mutableUnits(),economy_);break;case SDLK_T:for(const auto&b:buildings_.buildings())if(b.team==0&&b.type==BuildingType::Barracks){buildings_.trainUnit(b.id,UnitRole::Soldier,economy_);break;}break;case SDLK_ESCAPE:buildMode_=false;break;default:break;}}else if(e.type==SDL_EVENT_MOUSE_WHEEL){zoom_=std::clamp(zoom_+e.wheel.y*0.1f,0.5f,2.5f);}else if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN){handleTap(e.button.x,e.button.y,e.button.button==SDL_BUTTON_RIGHT);}else if(e.type==SDL_EVENT_FINGER_DOWN){fingerDragging_=true;fingerStartX_=fingerLastX_=e.tfinger.x;fingerStartY_=fingerLastY_=e.tfinger.y;}else if(e.type==SDL_EVENT_FINGER_MOTION&&fingerDragging_){float dx=e.tfinger.x-fingerLastX_,dy=e.tfinger.y-fingerLastY_;if(std::abs(e.tfinger.x-fingerStartX_)+std::abs(e.tfinger.y-fingerStartY_)>0.025f){cameraX_-=int(dx*map_.width()*2);cameraY_-=int(dy*map_.height()*2);}fingerLastX_=e.tfinger.x;fingerLastY_=e.tfinger.y;}else if(e.type==SDL_EVENT_FINGER_UP){if(fingerDragging_&&std::abs(e.tfinger.x-fingerStartX_)+std::abs(e.tfinger.y-fingerStartY_)<0.02f){int w=0,h=0;SDL_GetRenderOutputSize(renderer_,&w,&h);handleTap(e.tfinger.x*w,e.tfinger.y*h);}fingerDragging_=false;}}ai_.update(map_,units_,resources_,aiEconomy_,buildings_);units_.update(map_,resources_,economy_,aiEconomy_);buildings_.updateConstruction(units_.mutableUnits(),map_);buildings_.updateProduction(units_.mutableUnits(),map_);buildings_.updateCombat(units_.mutableUnits(),map_);render();SDL_Delay(16);}}
-void Game::render(){SDL_SetRenderDrawColor(renderer_,18,25,35,255);SDL_RenderClear(renderer_);int w=0,h=0;SDL_GetRenderOutputSize(renderer_,&w,&h);tileSize_=std::max(8,int(std::min(w/24,h/18)*zoom_));clampCamera(w,h);int cols=w/tileSize_+1,rows=h/tileSize_+1;SDL_Color colors[]={{80,145,68,255},{45,95,160,255},{30,90,42,255},{130,100,65,255},{95,95,95,255},{210,175,40,255}};for(int y=0;y<rows;++y)for(int x=0;x<cols;++x){int mx=x+cameraX_,my=y+cameraY_;if(mx>=map_.width()||my>=map_.height())continue;auto c=colors[int(map_.at(mx,my).type)];SDL_SetRenderDrawColor(renderer_,c.r,c.g,c.b,c.a);SDL_FRect r{float(x*tileSize_),float(y*tileSize_),float(tileSize_),float(tileSize_)};SDL_RenderFillRect(renderer_,&r);SDL_SetRenderDrawColor(renderer_,c.r>20?c.r-15:0,c.g>20?c.g-15:0,c.b>20?c.b-15:0,255);SDL_RenderRect(renderer_,&r);}
-for(const auto&b:buildings_.buildings()){if(b.x<cameraX_||b.y<cameraY_||b.x>=cameraX_+cols||b.y>=cameraY_+rows)continue;SDL_FRect r{float((b.x-cameraX_)*tileSize_+2),float((b.y-cameraY_)*tileSize_+2),float(tileSize_-4),float(tileSize_-4)};SDL_SetRenderDrawColor(renderer_,b.type==BuildingType::TownHall?180:b.type==BuildingType::Barracks?140:b.type==BuildingType::GuardTower?80:b.type==BuildingType::Wall?110:b.type==BuildingType::TechCenter?90:220,b.type==BuildingType::Barracks?80:b.type==BuildingType::GuardTower?110:b.type==BuildingType::Wall?90:180,b.type==BuildingType::Barracks?60:b.type==BuildingType::GuardTower?210:b.type==BuildingType::Wall?55:b.type==BuildingType::TechCenter?180:80,255);SDL_RenderFillRect(renderer_,&r);SDL_FRect progress{r.x,r.y+r.h-4,r.w*std::clamp(b.constructionProgress,0,100)/100.0f,4};SDL_SetRenderDrawColor(renderer_,50,230,90,255);SDL_RenderFillRect(renderer_,&progress);if(b.queueCount>0){SDL_SetRenderDrawColor(renderer_,230,230,40,255);SDL_FRect q{r.x,r.y,6,6};SDL_RenderFillRect(renderer_,&q);}}
-for(const auto&u:units_.units()){if(u.hp<=0||u.x<cameraX_||u.y<cameraY_||u.x>=cameraX_+cols||u.y>=cameraY_+rows)continue;SDL_FRect r{float((u.x-cameraX_)*tileSize_+tileSize_/4),float((u.y-cameraY_)*tileSize_+tileSize_/4),float(tileSize_/2),float(tileSize_/2)};SDL_Color unitColor=u.team==1?SDL_Color{190,45,45,255}:u.role==UnitRole::Archer?SDL_Color{70,190,230,255}:u.role==UnitRole::Siege?SDL_Color{190,90,45,255}:u.role==UnitRole::Scout?SDL_Color{70,190,120,255}:u.selected?SDL_Color{255,220,40,255}:SDL_Color{230,210,70,255};SDL_SetRenderDrawColor(renderer_,unitColor.r,unitColor.g,unitColor.b,unitColor.a);SDL_RenderFillRect(renderer_,&r);SDL_FRect hb{r.x,r.y-3,float(tileSize_/2),2};SDL_SetRenderDrawColor(renderer_,70,20,20,255);SDL_RenderFillRect(renderer_,&hb);hb.w=hb.w*std::clamp(u.hp,0,u.maxHp)/std::max(1,u.maxHp);SDL_SetRenderDrawColor(renderer_,40,220,60,255);SDL_RenderFillRect(renderer_,&hb);if(u.selected){SDL_SetRenderDrawColor(renderer_,255,255,255,255);SDL_RenderRect(renderer_,&r);}}
-auto drawProjectile=[&](const Projectile&p){int sx=int(std::floor(p.x-cameraX_+0.5f)),sy=int(std::floor(p.y-cameraY_+0.5f));if(sx<0||sy<0||sx>=cols||sy>=rows)return;SDL_SetRenderDrawColor(renderer_,p.targetsBuilding?255:245,p.targetsBuilding?135:225,p.targetsBuilding?45:90,255);SDL_FRect shot{float(sx*tileSize_+tileSize_/3),float(sy*tileSize_+tileSize_/3),float(std::max(3,tileSize_/3)),float(std::max(3,tileSize_/3))};SDL_RenderFillRect(renderer_,&shot);};for(const auto&p:units_.projectiles())drawProjectile(p);for(const auto&p:buildings_.projectiles())drawProjectile(p);SDL_SetRenderDrawColor(renderer_,30,30,30,255);SDL_FRect panel{8,8,200,54};SDL_RenderFillRect(renderer_,&panel);auto stock=economy_.stock();SDL_SetRenderDrawColor(renderer_,220,180,35,255);SDL_FRect gold{12,12,float(std::min(100,stock.gold/10)),8};SDL_RenderFillRect(renderer_,&gold);SDL_SetRenderDrawColor(renderer_,100,180,70,255);SDL_FRect wood{12,24,float(std::min(100,stock.wood/10)),8};SDL_RenderFillRect(renderer_,&wood);SDL_SetRenderDrawColor(renderer_,80,90,110,255);int slotWidth=std::max(18,std::min(40,(w-16)/13));SDL_FRect controls{8,float(h-50),float(slotWidth*13),42};SDL_RenderFillRect(renderer_,&controls);SDL_Color buttons[]={{65,125,210,255},{55,165,70,255},{190,145,40,255},{160,80,50,255},{90,90,180,255},{80,140,150,255},{190,100,35,255},{120,120,120,255},{80,120,190,255},{180,160,45,255},{50,150,210,255},{170,75,45,255},{70,180,150,255}};for(int i=0;i<13;++i){SDL_SetRenderDrawColor(renderer_,buttons[i].r,buttons[i].g,buttons[i].b,255);SDL_FRect b{float(i*slotWidth+3),float(h-46),float(slotWidth-6),34};SDL_RenderFillRect(renderer_,&b);if((i==0&&commandMode_==0)||(i==1&&commandMode_==1)||(i==2&&buildMode_&&buildingChoice_==BuildingType::Farm)||(i==3&&buildMode_&&buildingChoice_==BuildingType::Barracks)||(i==6&&buildMode_&&buildingChoice_==BuildingType::GuardTower)||(i==7&&buildMode_&&buildingChoice_==BuildingType::Wall)||(i==8&&buildMode_&&buildingChoice_==BuildingType::TechCenter)){SDL_SetRenderDrawColor(renderer_,255,255,255,255);SDL_RenderRect(renderer_,&b);}}SDL_SetRenderDrawColor(renderer_,22,28,36,245);SDL_FRect productionPanel{float(std::max(8,w-178)),8,170,132};SDL_RenderFillRect(renderer_,&productionPanel);SDL_SetRenderDrawColor(renderer_,120,130,145,255);SDL_RenderRect(renderer_,&productionPanel);for(const auto&selectedBuilding:buildings_.buildings())if(selectedBuilding.id==selectedBuildingId_&&selectedBuilding.team==0){SDL_SetRenderDrawColor(renderer_,selectedBuilding.constructionProgress>=100?40:180,selectedBuilding.constructionProgress>=100?210:150,70,255);SDL_FRect constructionBar{productionPanel.x+8,productionPanel.y+8,154*std::clamp(selectedBuilding.constructionProgress,0,100)/100.0f,5};SDL_RenderFillRect(renderer_,&constructionBar);const int progress=buildings_.productionProgressPercent(selectedBuilding.id);if(progress>0){SDL_SetRenderDrawColor(renderer_,40,180,230,255);SDL_FRect activeBar{productionPanel.x+8,productionPanel.y+18,154*progress/100.0f,5};SDL_RenderFillRect(renderer_,&activeBar);}int row=0;for(UnitRole role:selectedBuilding.productionQueue){SDL_Color rc=role==UnitRole::Worker?SDL_Color{70,180,90,255}:role==UnitRole::Soldier?SDL_Color{210,170,55,255}:role==UnitRole::Archer?SDL_Color{65,160,220,255}:role==UnitRole::Siege?SDL_Color{200,85,45,255}:SDL_Color{70,200,150,255};SDL_SetRenderDrawColor(renderer_,rc.r,rc.g,rc.b,255);SDL_FRect queueRow{productionPanel.x+8,productionPanel.y+30+row*11,120,7};SDL_RenderFillRect(renderer_,&queueRow);SDL_SetRenderDrawColor(renderer_,220,65,65,255);SDL_FRect cancel{productionPanel.x+138,productionPanel.y+30+row*11,22,7};SDL_RenderFillRect(renderer_,&cancel);if(++row>=8)break;}break;}SDL_RenderPresent(renderer_);}
-void Game::shutdown(){if(renderer_)SDL_DestroyRenderer(renderer_);if(window_)SDL_DestroyWindow(window_);SDL_Quit();}
+void Game::run(){
+ SDL_Event event{};
+ while(running_){
+  while(SDL_PollEvent(&event)){
+   if(event.type==SDL_EVENT_QUIT)running_=false;
+   else if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat){
+    switch(event.key.key){
+     case SDLK_ESCAPE:if(buildMode_){buildMode_=false;setStatus("Build mode cancelled");}else running_=false;break;
+     case SDLK_W:case SDLK_UP:cameraY_-=2;break;
+     case SDLK_S:case SDLK_DOWN:cameraY_+=2;break;
+     case SDLK_A:case SDLK_LEFT:cameraX_-=2;break;
+     case SDLK_D:case SDLK_RIGHT:cameraX_+=2;break;
+     case SDLK_EQUALS:case SDLK_PLUS:zoom_=std::min(2.5f,zoom_+0.1f);break;
+     case SDLK_MINUS:zoom_=std::max(0.5f,zoom_-0.1f);break;
+     case SDLK_F:buildingChoice_=BuildingType::Farm;buildMode_=true;break;
+     case SDLK_B:buildingChoice_=BuildingType::Barracks;buildMode_=true;break;
+     case SDLK_H:queueTraining(UnitRole::Worker,BuildingType::TownHall);break;
+     case SDLK_G:buildingChoice_=BuildingType::GuardTower;buildMode_=true;break;
+     case SDLK_L:buildingChoice_=BuildingType::Wall;buildMode_=true;break;
+     case SDLK_Y:buildingChoice_=BuildingType::TechCenter;buildMode_=true;break;
+     case SDLK_U:if(!buildings_.researchUpgrade(0,units_.mutableUnits(),economy_))setStatus("Upgrade unavailable");break;
+     case SDLK_T:queueTraining(UnitRole::Soldier,BuildingType::Barracks);break;
+     default:break;
+    }
+   }else if(event.type==SDL_EVENT_MOUSE_WHEEL){
+    zoom_=std::clamp(zoom_+event.wheel.y*0.1f,0.5f,2.5f);
+   }else if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN){
+    if(event.button.button==SDL_BUTTON_RIGHT)handleTap(event.button.x,event.button.y,true);
+    else if(event.button.button==SDL_BUTTON_MIDDLE){middleDragging_=true;mouseLastX_=event.button.x;mouseLastY_=event.button.y;}
+    else if(event.button.button==SDL_BUTTON_LEFT){
+     mousePressed_=true;mouseMoved_=false;mouseStartX_=mouseLastX_=event.button.x;mouseStartY_=mouseLastY_=event.button.y;
+     int rw=0,rh=0;SDL_GetRenderOutputSize(renderer_,&rw,&rh);
+     mouseOnMap_=event.button.y<rh-54&&!(event.button.x>=std::max(8,rw-202)&&event.button.y<158);
+    }
+   }else if(event.type==SDL_EVENT_MOUSE_MOTION){
+    if(middleDragging_){
+     cameraX_-=int((event.motion.x-mouseLastX_)/std::max(1,tileSize_));
+     cameraY_-=int((event.motion.y-mouseLastY_)/std::max(1,tileSize_));
+     mouseLastX_=event.motion.x;mouseLastY_=event.motion.y;
+    }else if(mousePressed_&&mouseOnMap_){
+     mouseLastX_=event.motion.x;mouseLastY_=event.motion.y;
+     if(std::abs(mouseLastX_-mouseStartX_)+std::abs(mouseLastY_-mouseStartY_)>9.0f)mouseMoved_=true;
+    }
+   }else if(event.type==SDL_EVENT_MOUSE_BUTTON_UP){
+    if(event.button.button==SDL_BUTTON_MIDDLE)middleDragging_=false;
+    else if(event.button.button==SDL_BUTTON_LEFT&&mousePressed_){
+     if(mouseMoved_&&mouseOnMap_)handleMapSelection(mouseStartX_,mouseStartY_,event.button.x,event.button.y);
+     else handleTap(event.button.x,event.button.y,false);
+     mousePressed_=false;mouseOnMap_=false;mouseMoved_=false;
+    }
+   }else if(event.type==SDL_EVENT_FINGER_DOWN){
+    if(touchCount_<2){
+     const int index=touchCount_++;touchFingerIds_[index]=event.tfinger.fingerID;touchX_[index]=event.tfinger.x;touchY_[index]=event.tfinger.y;
+     if(touchCount_==1){touchStartX_=touchX_[0];touchStartY_=touchY_[0];touchMoved_=false;}
+     else{
+      const float dx=touchX_[1]-touchX_[0],dy=touchY_[1]-touchY_[0];
+      pinchDistance_=std::sqrt(dx*dx+dy*dy);pinchMidX_=(touchX_[0]+touchX_[1])*0.5f;pinchMidY_=(touchY_[0]+touchY_[1])*0.5f;touchMoved_=true;
+     }
+    }
+   }else if(event.type==SDL_EVENT_FINGER_MOTION){
+    int index=-1;for(int i=0;i<touchCount_;++i)if(touchFingerIds_[i]==event.tfinger.fingerID)index=i;
+    if(index>=0){
+     touchX_[index]=event.tfinger.x;touchY_[index]=event.tfinger.y;
+     if(touchCount_==1){
+      if(std::abs(touchX_[0]-touchStartX_)+std::abs(touchY_[0]-touchStartY_)>0.018f)touchMoved_=true;
+     }else if(touchCount_==2){
+      const float dx=touchX_[1]-touchX_[0],dy=touchY_[1]-touchY_[0];
+      const float distance=std::sqrt(dx*dx+dy*dy),midX=(touchX_[0]+touchX_[1])*0.5f,midY=(touchY_[0]+touchY_[1])*0.5f;
+      cameraX_-=int((midX-pinchMidX_)*map_.width()*0.65f);cameraY_-=int((midY-pinchMidY_)*map_.height()*0.65f);
+      zoom_=std::clamp(zoom_+(distance-pinchDistance_)*1.6f,0.5f,2.5f);
+      pinchDistance_=distance;pinchMidX_=midX;pinchMidY_=midY;
+     }
+    }
+   }else if(event.type==SDL_EVENT_FINGER_UP){
+    int index=-1;for(int i=0;i<touchCount_;++i)if(touchFingerIds_[i]==event.tfinger.fingerID)index=i;
+    if(index>=0){
+     if(touchCount_==1){
+      int rw=0,rh=0;SDL_GetRenderOutputSize(renderer_,&rw,&rh);
+      if(!touchMoved_)handleTap(event.tfinger.x*rw,event.tfinger.y*rh,false);
+      else handleMapSelection(touchStartX_*rw,touchStartY_*rh,event.tfinger.x*rw,event.tfinger.y*rh);
+      touchCount_=0;
+     }else{
+      const int remaining=1-index;touchFingerIds_[0]=touchFingerIds_[remaining];touchX_[0]=touchX_[remaining];touchY_[0]=touchY_[remaining];
+      touchCount_=1;touchStartX_=touchX_[0];touchStartY_=touchY_[0];touchMoved_=true;
+     }
+    }
+   }
+  }
+  ai_.update(map_,units_,resources_,aiEconomy_,buildings_);
+  units_.update(map_,resources_,economy_,aiEconomy_);
+  buildings_.updateConstruction(units_.mutableUnits(),map_);
+  buildings_.updateProduction(units_.mutableUnits(),map_);
+  buildings_.updateCombat(units_.mutableUnits(),map_);
+  render();
+  if(statusTicks_>0)--statusTicks_;
+  SDL_Delay(16);
+ }
+}
+void Game::render(){
+ SDL_SetRenderDrawColor(renderer_,18,25,35,255);SDL_RenderClear(renderer_);
+ int w=0,h=0;SDL_GetRenderOutputSize(renderer_,&w,&h);if(w<=0||h<=0){SDL_RenderPresent(renderer_);return;}
+ tileSize_=std::clamp(int(std::min(w/24,h/18)*zoom_),8,64);clampCamera(w,h);
+ const int cols=w/tileSize_+1,rows=h/tileSize_+1;
+ const SDL_Color terrain[]={{80,145,68,255},{45,95,160,255},{30,90,42,255},{130,100,65,255},{95,95,95,255},{210,175,40,255}};
+ for(int y=0;y<rows;++y)for(int x=0;x<cols;++x){
+  const int mx=x+cameraX_,my=y+cameraY_;if(mx>=map_.width()||my>=map_.height())continue;
+  const auto color=terrain[int(map_.at(mx,my).type)];SDL_SetRenderDrawColor(renderer_,color.r,color.g,color.b,color.a);
+  SDL_FRect tile{float(x*tileSize_),float(y*tileSize_),float(tileSize_),float(tileSize_)};SDL_RenderFillRect(renderer_,&tile);
+  SDL_SetRenderDrawColor(renderer_,std::max(0,int(color.r)-15),std::max(0,int(color.g)-15),std::max(0,int(color.b)-15),255);SDL_RenderRect(renderer_,&tile);
+ }
+ for(const auto&building:buildings_.buildings()){
+  if(building.hp<=0||building.x<cameraX_||building.y<cameraY_||building.x>=cameraX_+cols||building.y>=cameraY_+rows)continue;
+  SDL_FRect rect{float((building.x-cameraX_)*tileSize_+2),float((building.y-cameraY_)*tileSize_+2),float(tileSize_-4),float(tileSize_-4)};
+  const SDL_Color color=building.team==1?SDL_Color{185,55,55,255}:building.type==BuildingType::TownHall?SDL_Color{180,155,70,255}:building.type==BuildingType::Barracks?SDL_Color{155,85,60,255}:building.type==BuildingType::GuardTower?SDL_Color{80,125,205,255}:building.type==BuildingType::Wall?SDL_Color{115,115,120,255}:building.type==BuildingType::TechCenter?SDL_Color{100,130,190,255}:SDL_Color{185,165,85,255};
+  SDL_SetRenderDrawColor(renderer_,color.r,color.g,color.b,255);SDL_RenderFillRect(renderer_,&rect);
+  SDL_FRect progress{rect.x,rect.y+rect.h-4,rect.w*std::clamp(building.constructionProgress,0,100)/100.0f,4};
+  SDL_SetRenderDrawColor(renderer_,55,225,95,255);SDL_RenderFillRect(renderer_,&progress);
+  if(building.queueCount>0){SDL_SetRenderDrawColor(renderer_,245,225,55,255);SDL_FRect queueMark{rect.x,rect.y,6,6};SDL_RenderFillRect(renderer_,&queueMark);}
+  if(building.id==selectedBuildingId_){SDL_SetRenderDrawColor(renderer_,255,255,255,255);SDL_RenderRect(renderer_,&rect);}
+ }
+ for(const auto&unit:units_.units()){
+  if(unit.hp<=0||unit.x<cameraX_||unit.y<cameraY_||unit.x>=cameraX_+cols||unit.y>=cameraY_+rows)continue;
+  SDL_FRect rect{float((unit.x-cameraX_)*tileSize_+tileSize_/4),float((unit.y-cameraY_)*tileSize_+tileSize_/4),float(tileSize_/2),float(tileSize_/2)};
+  SDL_Color color=unit.team==1?SDL_Color{190,45,45,255}:roleColor(unit.role);
+  SDL_SetRenderDrawColor(renderer_,color.r,color.g,color.b,255);SDL_RenderFillRect(renderer_,&rect);
+  SDL_FRect hp{rect.x,rect.y-4,float(tileSize_/2),2};SDL_SetRenderDrawColor(renderer_,95,25,25,255);SDL_RenderFillRect(renderer_,&hp);
+  hp.w*=float(std::clamp(unit.hp,0,unit.maxHp))/float(std::max(1,unit.maxHp));SDL_SetRenderDrawColor(renderer_,45,220,75,255);SDL_RenderFillRect(renderer_,&hp);
+  if(unit.selected){SDL_SetRenderDrawColor(renderer_,255,255,255,255);SDL_RenderRect(renderer_,&rect);}
+ }
+ auto drawProjectile=[&](const Projectile&projectile){
+  const int sx=int(std::floor(projectile.x-cameraX_+0.5f)),sy=int(std::floor(projectile.y-cameraY_+0.5f));
+  if(sx<0||sy<0||sx>=cols||sy>=rows)return;
+  SDL_SetRenderDrawColor(renderer_,projectile.targetsBuilding?255:245,projectile.targetsBuilding?135:225,projectile.targetsBuilding?45:90,255);
+  SDL_FRect shot{float(sx*tileSize_+tileSize_/3),float(sy*tileSize_+tileSize_/3),float(std::max(3,tileSize_/3)),float(std::max(3,tileSize_/3))};SDL_RenderFillRect(renderer_,&shot);
+ };
+ for(const auto&projectile:units_.projectiles())drawProjectile(projectile);
+ for(const auto&projectile:buildings_.projectiles())drawProjectile(projectile);
+ if(mousePressed_&&mouseMoved_&&mouseOnMap_){
+  SDL_FRect box{std::min(mouseStartX_,mouseLastX_),std::min(mouseStartY_,mouseLastY_),std::abs(mouseLastX_-mouseStartX_),std::abs(mouseLastY_-mouseStartY_)};
+  SDL_SetRenderDrawColor(renderer_,245,235,120,230);SDL_RenderRect(renderer_,&box);
+ }
+ if(touchCount_==1&&touchMoved_){
+  int rw=0,rh=0;SDL_GetRenderOutputSize(renderer_,&rw,&rh);
+  SDL_FRect box{std::min(touchStartX_,touchX_[0])*rw,std::min(touchStartY_,touchY_[0])*rh,std::abs(touchX_[0]-touchStartX_)*rw,std::abs(touchY_[0]-touchStartY_)*rh};
+  SDL_SetRenderDrawColor(renderer_,245,235,120,230);SDL_RenderRect(renderer_,&box);
+ }
+ // Resource and command HUD.
+ SDL_SetRenderDrawColor(renderer_,22,28,38,235);SDL_FRect resourcePanel{8,8,220,48};SDL_RenderFillRect(renderer_,&resourcePanel);
+ const auto stock=economy_.stock();char text[96];
+ std::snprintf(text,sizeof(text),"GOLD %d    WOOD %d",stock.gold,stock.wood);debugText(renderer_,16,16,text);
+ std::snprintf(text,sizeof(text),"UNITS %d   MODE %s",units_.selectedCount(),commandMode_==1?"ATTACK-MOVE":"SELECT");debugText(renderer_,16,31,text,{190,210,225,255});
+ const int slotWidth=std::max(18,std::min(44,(w-16)/13));
+ SDL_SetRenderDrawColor(renderer_,24,30,42,245);SDL_FRect commandPanel{8,float(h-52),float(slotWidth*13),46};SDL_RenderFillRect(renderer_,&commandPanel);
+ static const char*labels[]={"SEL","ATK","FARM","BARR","SOL","WORK","TWR","WALL","TECH","UP","ARC","SIE","SC"};
+ static const SDL_Color buttonColors[]={{65,125,210,255},{175,75,45,255},{190,145,40,255},{160,80,50,255},{90,90,180,255},{80,140,150,255},{190,100,35,255},{120,120,120,255},{80,120,190,255},{180,160,45,255},{50,150,210,255},{170,75,45,255},{70,180,150,255}};
+ for(int i=0;i<13;++i){
+  SDL_SetRenderDrawColor(renderer_,buttonColors[i].r,buttonColors[i].g,buttonColors[i].b,255);
+  SDL_FRect button{float(8+i*slotWidth+2),float(h-47),float(slotWidth-4),36};SDL_RenderFillRect(renderer_,&button);
+  debugText(renderer_,button.x+3,button.y+14,labels[i]);
+  const bool active=(i==0&&commandMode_==0&&!buildMode_)||(i==1&&commandMode_==1)||(i==2&&buildMode_&&buildingChoice_==BuildingType::Farm)||(i==3&&buildMode_&&buildingChoice_==BuildingType::Barracks)||(i==6&&buildMode_&&buildingChoice_==BuildingType::GuardTower)||(i==7&&buildMode_&&buildingChoice_==BuildingType::Wall)||(i==8&&buildMode_&&buildingChoice_==BuildingType::TechCenter);
+  if(active){SDL_SetRenderDrawColor(renderer_,255,255,255,255);SDL_RenderRect(renderer_,&button);}
+ }
+ if(selectedBuildingId_>=0){
+  for(const auto&building:buildings_.buildings())if(building.id==selectedBuildingId_&&building.team==0&&building.hp>0){
+   const float panelX=float(std::max(8,w-202));SDL_SetRenderDrawColor(renderer_,22,28,39,245);SDL_FRect panel{panelX,8,194,150};SDL_RenderFillRect(renderer_,&panel);
+   SDL_SetRenderDrawColor(renderer_,120,140,165,255);SDL_RenderRect(renderer_,&panel);
+   std::snprintf(text,sizeof(text),"%s  HP %d",buildingName(building.type),building.hp);debugText(renderer_,panelX+8,15,text);
+   std::snprintf(text,sizeof(text),"BUILD %d%%  QUEUE %d/8",building.constructionProgress,building.queueCount);debugText(renderer_,panelX+8,29,text,{190,205,220,255});
+   SDL_SetRenderDrawColor(renderer_,50,190,85,255);SDL_FRect construction{panelX+8,39,178*std::clamp(building.constructionProgress,0,100)/100.0f,4};SDL_RenderFillRect(renderer_,&construction);
+   const int progress=buildings_.productionProgressPercent(building.id);
+   std::snprintf(text,sizeof(text),"TRAIN %d%%",std::max(0,progress));debugText(renderer_,panelX+8,46,text,{90,200,235,255});
+   SDL_SetRenderDrawColor(renderer_,45,145,205,255);SDL_FRect trainBar{panelX+76,49,110*std::max(0,progress)/100.0f,3};SDL_RenderFillRect(renderer_,&trainBar);
+   int row=0;for(UnitRole role:building.productionQueue){
+    const SDL_Color color=roleColor(role);SDL_SetRenderDrawColor(renderer_,color.r,color.g,color.b,255);
+    SDL_FRect queueRow{panelX+8,57+row*12,140,9};SDL_RenderFillRect(renderer_,&queueRow);
+    debugText(renderer_,panelX+10,58+row*12,roleName(role),{20,25,30,255});
+    debugText(renderer_,panelX+166,58+row*12,"X",{255,100,100,255});
+    if(++row>=8)break;
+   }
+   debugText(renderer_,panelX+8,147,"Tap X to cancel",{210,210,215,255});
+   break;
+  }
+ }
+ if(statusTicks_>0&&!statusMessage_.empty()){
+  SDL_SetRenderDrawColor(renderer_,20,25,34,225);SDL_FRect status{8,float(h-76),float(std::min(w-16,480)),18};SDL_RenderFillRect(renderer_,&status);
+  debugText(renderer_,14,float(h-72),statusMessage_.c_str(),{245,235,180,255});
+ }
+ SDL_RenderPresent(renderer_);
+}
+void Game::shutdown(){
+ if(renderer_){SDL_DestroyRenderer(renderer_);renderer_=nullptr;}
+ if(window_){SDL_DestroyWindow(window_);window_=nullptr;}
+ SDL_Quit();
+}
 }

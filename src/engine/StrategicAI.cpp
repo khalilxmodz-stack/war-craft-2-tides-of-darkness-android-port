@@ -100,7 +100,8 @@ void StrategicAI::manageEconomy(Map&m,UnitSystem&u,ResourceSystem&r,Economy&e){
  }
 }
 void StrategicAI::manageBase(Map&m,UnitSystem&u,Economy&e,BuildingSystem&b){
- int workers=roleCount(u,1,UnitRole::Worker),soldiers=roleCount(u,1,UnitRole::Soldier)+roleCount(u,1,UnitRole::Archer)+roleCount(u,1,UnitRole::Siege)+roleCount(u,1,UnitRole::Scout);
+ int workers=roleCount(u,1,UnitRole::Worker),melee=roleCount(u,1,UnitRole::Soldier);
+ int enemyPressure=0;for(const auto&enemy:u.units())if(enemy.hp>0&&enemy.team==0&&isCombatRole(enemy.role)&&std::abs(enemy.x-baseX_)+std::abs(enemy.y-baseY_)<=13)++enemyPressure;
  auto place=[&](BuildingType type,int x,int y){if(!m.isWalkable(x,y)||b.occupied(x,y))return false;bool builder=false;for(const auto&worker:u.units())if(worker.hp>0&&worker.team==1&&worker.role==UnitRole::Worker&&(worker.task==WorkerTask::Idle||worker.task==WorkerTask::Move)){builder=true;break;}if(!builder)return false;if(!b.place(x,y,type,m,e))return false;auto&v=b.mutableBuildings().back();v.team=1;b.assignBuilder(v.id,u.mutableUnits(),m);return true;};
  bool hallReady=false;for(const auto&v:b.buildings())if(v.hp>0&&v.team==1&&v.type==BuildingType::TownHall&&v.constructionProgress>=100)hallReady=true;if(!hallReady)return;
  int queuedW=0,queuedS=0,queuedA=0,queuedSiege=0,queuedScout=0;for(const auto&v:b.buildings())if(v.team==1){if(v.type==BuildingType::TownHall)queuedW+=v.queueCount;if(v.type==BuildingType::Barracks)for(auto role:v.productionQueue){if(role==UnitRole::Soldier)++queuedS;else if(role==UnitRole::Archer)++queuedA;else if(role==UnitRole::Siege)++queuedSiege;else if(role==UnitRole::Scout)++queuedScout;}}
@@ -109,7 +110,7 @@ void StrategicAI::manageBase(Map&m,UnitSystem&u,Economy&e,BuildingSystem&b){
  auto placeNear=[&](BuildingType type,int radius){for(int r=1;r<=radius;++r)for(int dx=-r;dx<=r;++dx)for(int dy=-r;dy<=r;++dy)if(std::abs(dx)==r||std::abs(dy)==r){int x=baseX_+dx,y=baseY_+dy;if(x>=0&&y>=0&&x<m.width()&&y<m.height()&&place(type,x,y))return true;}return false;};
  if(workers>=2&&buildingCount(b,1,BuildingType::Farm)<2)placeNear(BuildingType::Farm,7);
  if(buildingCount(b,1,BuildingType::Barracks)==0&&workers>=2)placeNear(BuildingType::Barracks,7);
- int desiredTowers=strategy_==AIStrategy::Fortify||strategy_==AIStrategy::Defend?3:2;
+ int desiredTowers=strategy_==AIStrategy::Fortify||strategy_==AIStrategy::Defend?3:2;if(enemyPressure>0)desiredTowers=std::min(5,desiredTowers+1+enemyPressure/3);
  if(buildingCount(b,1,BuildingType::GuardTower)<desiredTowers&&workers>=3){int r=6+buildingCount(b,1,BuildingType::GuardTower)*2;placeNear(BuildingType::GuardTower,r);}
  if(buildingCount(b,1,BuildingType::TechCenter)==0&&workers>=4&&e.stock().gold>350&&e.stock().wood>250)placeNear(BuildingType::TechCenter,8);
  // Add a broken, non-sealed perimeter: gates remain open for friendly movement.
@@ -117,7 +118,7 @@ void StrategicAI::manageBase(Map&m,UnitSystem&u,Economy&e,BuildingSystem&b){
  if(walls<wallLimit&&workers>=3){static const int ring[][2]={{-5,-5},{-3,-5},{-1,-5},{1,-5},{3,-5},{5,-5},{-5,5},{-3,5},{-1,5},{1,5},{3,5},{5,5},{-5,-3},{-5,-1},{-5,1},{-5,3},{5,-3},{5,-1},{5,1},{5,3}};int index=(walls*3)%20;for(int n=0;n<20&&walls<wallLimit;++n){int k=(index+n)%20;int x=baseX_+ring[k][0],y=baseY_+ring[k][1];if(x>=0&&y>=0&&x<m.width()&&y<m.height()&&place(BuildingType::Wall,x,y)){++walls;if(n>=2)break;}}}
  int archers=roleCount(u,1,UnitRole::Archer),siege=roleCount(u,1,UnitRole::Siege),scouts=roleCount(u,1,UnitRole::Scout);
  for(const auto&v:b.buildings())if(v.hp>0&&v.team==1&&v.type==BuildingType::Barracks&&v.constructionProgress>=100){
-  if(soldiers+queuedS<std::clamp(5+playerPower_/8,5,12)){b.trainUnit(v.id,UnitRole::Soldier,e);break;}
+  const int desiredMelee=std::clamp(5+playerPower_/8+std::min(3,enemyPressure),5,14);if(melee+queuedS<desiredMelee){b.trainUnit(v.id,UnitRole::Soldier,e);break;}
   if(archers+queuedA<3){b.trainUnit(v.id,UnitRole::Archer,e);break;}
   if(scouts+queuedScout<1){b.trainUnit(v.id,UnitRole::Scout,e);break;}
   if(buildingCount(b,1,BuildingType::TechCenter)>0&&siege+queuedSiege<2){b.trainUnit(v.id,UnitRole::Siege,e);break;}
