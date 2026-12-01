@@ -10,8 +10,7 @@ Install JDK 17, Android SDK platform 35, Android NDK 27.2.12479018, and CMake 3.
 From the repository root run:
 
 ```sh
-python3 tools/extract_dosbox_assets.py DOSBOX_WAR2.ZIP android/app/src/main/assets/warcraft2
-gradle --no-daemon -p android assembleDebug
+gradle --no-daemon -p android :app:assembleDebug
 ```
 
 The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
@@ -20,3 +19,15 @@ The GitHub Actions workflow performs the extraction and APK build automatically.
 The converter reads Warcraft II `MAINDAT.WAR` palette, GRP animation and terrain
 mini-tile entries, then writes compact RGBA W2SP frames. The APK bundles only the
 converted graphics, not the DOSBox executable, setup utilities, or sound archive.
+
+
+## Install external textures on a phone
+
+1. Launch Warcraft II once so it creates its media folder.
+2. Open internal storage in a file manager and navigate to
+   `Android/media/org.warcraft2.prototype/Warcraft2`.
+3. Copy the converted `.w2sp` files into `sprites` and `tiles` subfolders.
+4. Restart the game. The engine checks this location before its legacy private folder.
+
+The original DOS `.WAR` and `.GRP` resources cannot be loaded directly by the renderer;
+they must first be converted to the W2SP format expected by `SpriteAssets`.

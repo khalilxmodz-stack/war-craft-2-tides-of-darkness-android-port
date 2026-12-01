@@ -28,13 +28,34 @@ An open-source, experimental native C++ port project focused on bringing RTS gam
 - Building placement costs, multi-worker construction speed, worker assignment cleanup, and destroyed-building tile release.
 - Tile-based player Fog of War with hidden/explored/currently-visible states, scout/building vision radii, and rock-blocked visibility rays; hidden enemy units/buildings are not rendered.\n- AI doctrine priority corrected so tactical defense, recovery, fortification, preparation and assault choices are not overwritten by a fallback economy state.\n- Fog of War visibility regression tests cover reveal radius, explored memory, and rock occlusion.\n- Warcraft II DOS GRP unit/building sprites and winter terrain mini-tiles are converted to compact RGBA W2SP assets during APK packaging; SDL renders their frame offsets, nearest-neighbour pixels and unit animation frames.\n- Android native shared-library and Gradle APK build path, plus regression tests for WAR, GRP, palette transparency and W2SP conversion.\n- CMake build and automated unit tests.
 
-## External Android assets (`files_wr2`)
+## External Android textures (recommended)
 
-On Android, the engine first checks its app-private persistent folder `files_wr2/warcraft2` for W2SP assets:
-- `sprites/<group>_00.w2sp` through `_07.w2sp`
-- `tiles/terrain_<name>.w2sp`
+The APK does not need to contain the game textures. On first launch, the engine creates and checks this user-accessible folder:
 
-The folder structure is created automatically using SDL persistent-storage APIs. Packaged `warcraft2` assets remain a fallback. W2DP files are not decoded by the current loader; convert them to W2SP before use.
+`Internal storage/Android/media/org.warcraft2.prototype/Warcraft2/`
+
+Place the converted W2SP files in this structure:
+
+```text
+Warcraft2/
+├── sprites/
+│   ├── worker_human_00.w2sp
+│   ├── worker_orc_00.w2sp
+│   ├── soldier_human_00.w2sp
+│   ├── soldier_orc_00.w2sp
+│   └── ... other sprite groups and frames ...
+└── tiles/
+    ├── terrain_grass.w2sp
+    ├── terrain_water.w2sp
+    ├── terrain_forest.w2sp
+    ├── terrain_dirt.w2sp
+    ├── terrain_rock.w2sp
+    └── terrain_gold.w2sp
+```
+
+Copy the contents of the converted `warcraft2` output folder (not the original WAR/GRP archive files) into this folder, then restart the app. The engine loads this public app-specific media directory first, keeps the previous private `files_wr2/warcraft2` location as a compatibility fallback, and finally checks APK-bundled `warcraft2` assets. If no W2SP textures are present, the RTS still starts with fallback visuals.
+
+The Android media directory is created automatically. No broad storage permission is requested.
 
 ## Build (desktop CI)
 ```bash

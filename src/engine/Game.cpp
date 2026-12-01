@@ -5,8 +5,52 @@
 #include <cstdio>
 #include <vector>
 #include <string>
+#if defined(__ANDROID__)
+#include <jni.h>
+#include <SDL3/SDL_system.h>
+#endif
 namespace wc2 {
 namespace {
+std::string androidMediaAssetsRoot(){
+#if defined(__ANDROID__)
+ JNIEnv*env=static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+ jobject activity=static_cast<jobject>(SDL_GetAndroidActivity());
+ std::string mediaPath;
+ if(env&&activity){
+  jclass activityClass=env->GetObjectClass(activity);
+  jmethodID getExternalMediaDirs=activityClass?env->GetMethodID(activityClass,"getExternalMediaDirs","()[Ljava/io/File;"):nullptr;
+  if(getExternalMediaDirs&&!env->ExceptionCheck()){
+   jobjectArray dirs=static_cast<jobjectArray>(env->CallObjectMethod(activity,getExternalMediaDirs));
+   if(dirs&&!env->ExceptionCheck()){
+    jclass fileClass=env->FindClass("java/io/File");
+    jmethodID getAbsolutePath=fileClass?env->GetMethodID(fileClass,"getAbsolutePath","()Ljava/lang/String;"):nullptr;
+    const jsize count=env->GetArrayLength(dirs);
+    for(jsize i=0;getAbsolutePath&&!env->ExceptionCheck()&&i<count;++i){
+     jobject dir=env->GetObjectArrayElement(dirs,i);
+     if(!dir)continue;
+     jstring path=static_cast<jstring>(env->CallObjectMethod(dir,getAbsolutePath));
+     if(path&&!env->ExceptionCheck()){
+      const char*utf=env->GetStringUTFChars(path,nullptr);
+      if(utf){mediaPath.assign(utf);env->ReleaseStringUTFChars(path,utf);}
+      env->DeleteLocalRef(path);
+     }
+     env->DeleteLocalRef(dir);
+     if(!mediaPath.empty())break;
+    }
+    if(fileClass)env->DeleteLocalRef(fileClass);
+    env->DeleteLocalRef(dirs);
+   }
+  }
+  if(env->ExceptionCheck())env->ExceptionClear();
+  if(activityClass)env->DeleteLocalRef(activityClass);
+  env->DeleteLocalRef(activity);
+ }
+ if(!mediaPath.empty())return mediaPath+"/Warcraft2";
+ const char*externalPath=SDL_GetAndroidExternalStoragePath();
+ if(externalPath&&*externalPath)return std::string(externalPath)+"/Warcraft2";
+#endif
+ return {};
+}
 const char* roleName(UnitRole role){
  switch(role){case UnitRole::Worker:return "Worker";case UnitRole::Soldier:return "Soldier";case UnitRole::Archer:return "Archer";case UnitRole::Siege:return "Siege";case UnitRole::Scout:return "Scout";}
  return "Unit";
@@ -56,19 +100,29 @@ bool Game::initialize(){
  renderer_=SDL_CreateRenderer(window_,nullptr);
  if(!renderer_)return false;
  SDL_SetRenderVSync(renderer_,1);
- // Prefer app-managed external assets under files_wr2/warcraft2; legacy bundled assets remain a fallback.
- char* prefPath=SDL_GetPrefPath("Khalil","WarcraftII");
- std::string externalRoot;
- if(prefPath){
-  externalRoot=std::string(prefPath)+"files_wr2/warcraft2";
-  SDL_free(prefPath);
-  SDL_CreateDirectory(externalRoot.c_str());
-  SDL_CreateDirectory((externalRoot+"/sprites").c_str());
-  SDL_CreateDirectory((externalRoot+"/tiles").c_str());
+ // Load user-managed textures from Android's visible app media directory first.
+ // The folder is shared with file managers: Android/media/org.warcraft2.prototype/Warcraft2.
+ const std::string mediaRoot=androidMediaAssetsRoot();
+ if(!mediaRoot.empty()){
+  SDL_CreateDirectory(mediaRoot.c_str());
+  SDL_CreateDirectory((mediaRoot+"/sprites").c_str());
+  SDL_CreateDirectory((mediaRoot+"/tiles").c_str());
  }
- const bool graphicsLoaded=!externalRoot.empty()&&sprites_.load(renderer_,externalRoot)
-   ?true:sprites_.load(renderer_,"warcraft2");
- setStatus(graphicsLoaded?"Warcraft II graphics loaded":"files_wr2 assets not found; fallback visuals enabled");
+ // Keep the previous SDL private-storage location for compatibility with older installs.
+ char* prefPath=SDL_GetPrefPath("Khalil","WarcraftII");
+ std::string privateRoot;
+ if(prefPath){
+  privateRoot=std::string(prefPath)+"files_wr2/warcraft2";
+  SDL_free(prefPath);
+  SDL_CreateDirectory(privateRoot.c_str());
+  SDL_CreateDirectory((privateRoot+"/sprites").c_str());
+  SDL_CreateDirectory((privateRoot+"/tiles").c_str());
+ }
+ bool graphicsLoaded=!mediaRoot.empty()&&sprites_.load(renderer_,mediaRoot);
+ if(!graphicsLoaded)graphicsLoaded=!privateRoot.empty()&&sprites_.load(renderer_,privateRoot);
+ if(!graphicsLoaded)graphicsLoaded=sprites_.load(renderer_,"warcraft2");
+ if(graphicsLoaded)setStatus("Warcraft II graphics loaded");
+ else setStatus("Textures missing: copy W2SP files to Android/media/org.warcraft2.prototype/Warcraft2");
  return true;
 }
 void Game::setStatus(const char*message){statusMessage_=message?message:"";statusTicks_=180;}
