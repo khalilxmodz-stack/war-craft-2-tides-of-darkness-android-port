@@ -28,7 +28,7 @@ bool BuildingSystem::trainUnit(int id,UnitRole role,Economy&e){
   if(b.type==BuildingType::Barracks)switch(role){
    case UnitRole::Soldier:gold=100;wood=50;allowed=true;break;
    case UnitRole::Archer:gold=125;wood=75;allowed=true;break;
-   case UnitRole::Siege:gold=220;wood=180;allowed=true;break;
+   case UnitRole::Siege:{bool researched=false;for(const auto&tech:buildings_)if(tech.hp>0&&tech.team==b.team&&tech.type==BuildingType::TechCenter&&tech.constructionProgress>=100)researched=true;if(researched){gold=220;wood=180;allowed=true;}break;}
    case UnitRole::Scout:gold=90;wood=35;allowed=true;break;
    default:break;
   }
