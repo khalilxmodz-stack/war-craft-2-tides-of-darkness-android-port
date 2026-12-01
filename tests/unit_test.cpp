@@ -56,13 +56,14 @@ int main(){
  wc2::Unit blockedVictim{};blockedVictim.id=45;blockedVictim.team=1;blockedVictim.x=8;blockedVictim.y=4;blockedVictim.hp=blockedVictim.maxHp=100;blockedActors.push_back(blockedVictim);
  for(int y=0;y<shotMap.height();++y)shotMap.set(5,y,wc2::TileType::Rock);for(int i=0;i<12;++i)blockedShots.update(shotMap,rs,economy);assert(blockedActors.back().hp==100);
  // Swept projectile collision must hit a unit that steps into the lane after firing.
+ wc2::Map crossingMap(16,12);for(int y=0;y<crossingMap.height();++y)for(int x=0;x<crossingMap.width();++x)crossingMap.set(x,y,wc2::TileType::Grass);
  wc2::UnitSystem crossingShot;auto&crossingActors=crossingShot.mutableUnits();for(auto&v:crossingActors)v.hp=0;
  auto&crossingArcher=crossingActors[1];crossingArcher.hp=crossingArcher.maxHp=60;crossingArcher.x=2;crossingArcher.y=4;crossingArcher.role=wc2::UnitRole::Archer;crossingArcher.range=7;crossingArcher.attack=17;
  wc2::Unit crossingVictim{};crossingVictim.id=46;crossingVictim.team=1;crossingVictim.role=wc2::UnitRole::Worker;crossingVictim.x=8;crossingVictim.y=4;crossingVictim.hp=crossingVictim.maxHp=100;crossingActors.push_back(crossingVictim);
- assert(wc2::hasProjectileLineOfSight(shotMap,2,4,8,4));
- assert(crossingShot.selectAt(2,4));assert(crossingShot.orderAttack(46,shotMap));
- crossingShot.update(shotMap,rs,economy);assert(!crossingShot.projectiles().empty());crossingActors.back().x=5;crossingActors.back().y=4;
- for(int i=0;i<8;++i)crossingShot.update(shotMap,rs,economy);
+ assert(wc2::hasProjectileLineOfSight(crossingMap,2,4,8,4));
+ assert(crossingShot.selectAt(2,4));assert(crossingShot.orderAttack(46,crossingMap));
+ crossingShot.update(crossingMap,rs,economy);assert(!crossingShot.projectiles().empty());crossingActors.back().x=5;crossingActors.back().y=4;
+ for(int i=0;i<8;++i)crossingShot.update(crossingMap,rs,economy);
  assert(crossingActors.back().hp==83); // Impact is resolved on the swept segment, not the stale aim point.
  // Worker gathering test.
  assert(u.selectAt(12,5));m.set(13,5,wc2::TileType::Forest);assert(u.orderGather(13,5,m,rs,economy));for(int i=0;i<60;i++)u.update(m,rs,economy);assert(economy.stock().wood>=325);
