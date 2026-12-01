@@ -14,6 +14,17 @@ class AssetPipelineTests(unittest.TestCase):
         data = struct.pack("<IHHI", 0x18, 1, 1000, 12) + struct.pack("<I", len(payload)) + payload
         self.assertEqual(WarArchive.parse(data).entry(0), payload)
 
+
+    def test_war_ignores_invalid_empty_offsets(self):
+        # Invalid offsets are tolerated as empty slots, as in the DOS WAR tools.
+        payload = b"abc"
+        blob = struct.pack("<IHHII", 0x18, 2, 1000, 20, 0xFFFFFFFF)
+        blob += struct.pack("<I", len(payload)) + payload
+        archive = WarArchive.parse(blob)
+        self.assertEqual(archive.entry(0), payload)
+        with self.assertRaises(ValueError):
+            archive.entry(1)
+
     def test_lzss_literal_stream(self):
         payload = b"\x07ABC"
         data = struct.pack("<IHHI", 0x18, 1, 1000, 12) + struct.pack("<I", (0x20 << 24) | 3) + payload

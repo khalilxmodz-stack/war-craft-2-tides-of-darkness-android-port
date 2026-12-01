@@ -32,10 +32,26 @@ class WarArchive:
             raise ValueError(f"unsupported WAR magic 0x{magic:08x}")
         if count == 0 or count > 4096 or 8 + count * 4 > len(data):
             raise ValueError("invalid WAR entry table")
-        offsets = list(struct.unpack_from(f"<{count}I", data, 8))
-        for offset in offsets:
-            if offset != 0xFFFFFFFF and (offset < 8 + count * 4 or offset + 4 > len(data)):
-                raise ValueError("WAR entry offset is outside the file")
+        raw_offsets = struct.unpack_from(f"<{count}I", data, 8)
+        offsets = []
+        table_end = 8 + count * 4
+        for offset in raw_offsets:
+            # DOS game archives can contain unused/invalid table slots. The
+            # original wartool ignores them instead of rejecting the archive.
+            if offset == 0xFFFFFFFF or offset < table_end or offset + 4 > len(data):
+                offsets.append(0xFFFFFFFF)
+                continue
+            descriptor = struct.unpack_from("<I", data, offset)[0]
+            flags, decoded_size = descriptor >> 24, descriptor & 0x00FFFFFF
+            if flags not in (0x00, 0x20) or decoded_size == 0:
+                offsets.append(0xFFFFFFFF)
+                continue
+            if flags == 0x00 and offset + 4 + decoded_size > len(data):
+                offsets.append(0xFFFFFFFF)
+                continue
+            offsets.append(offset)
+        if not any(offset != 0xFFFFFFFF for offset in offsets):
+            raise ValueError("WAR archive has no valid entry offsets")
         return cls(data, magic, file_id, offsets)
 
     def entry(self, index: int) -> bytes:
