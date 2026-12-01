@@ -1,5 +1,9 @@
 # Warcraft II: Tides of Darkness — Android/Native Port
 
+## Native startup diagnostics
+
+The Android diagnostic export includes messages from the C++ entry point, SDL initialization, window and renderer creation, and the game loop exit event. This distinguishes graphics initialization failures from an early SDL quit event.
+
 ## Android crash diagnostics
 
 The launcher records Java crashes, SDL activity/library-loading milestones, device and Android-version details, and previous-process exit information supplied by Android. On Android 12 and newer, the system may also provide a native-crash tombstone trace. The log is kept in the app's media directory as:
