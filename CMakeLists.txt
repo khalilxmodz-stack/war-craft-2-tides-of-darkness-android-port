@@ -28,6 +28,9 @@ set(WC2_ENGINE_SOURCES
 if(ANDROID)
  add_library(main SHARED ${WC2_ENGINE_SOURCES})
  set(WC2_TARGET main)
+ # SDLActivity calls the exported SDL_main symbol by name through JNI.
+ # Define these explicitly so the game target always exports that exact entry point.
+ target_compile_definitions(${WC2_TARGET} PRIVATE SDL_MAIN_NEEDED SDL_MAIN_EXPORTED)
 else()
  add_executable(warcraft2_port ${WC2_ENGINE_SOURCES})
  set(WC2_TARGET warcraft2_port)
