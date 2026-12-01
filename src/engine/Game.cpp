@@ -10,7 +10,7 @@ void Game::handleTap(float px,float py,bool right){
  const int panelX=std::max(8,w-178);
  if(!right&&px>=panelX&&py>=8&&py<142){
   for(auto&b:buildings_.mutableBuildings())if(b.id==selectedBuildingId_&&b.team==0&&b.hp>0){
-   if(py>=38&&py<126){
+   if(px>=panelX+138&&py>=38&&py<126){
     const int index=int((py-38)/11);
     if(index>=0&&std::size_t(index)<b.productionQueue.size())buildings_.cancelTraining(b.id,std::size_t(index),economy_);
    }
