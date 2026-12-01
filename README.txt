@@ -1,28 +1,36 @@
-Warcraft II: Tides of Darkness — Android Port (from scratch)
-==========================================================
-Goal: build a new C++ engine and Android port. This is not a fork of a ready-made game engine. SDL3 is used as a low-level library.
+Warcraft II: Tides of Darkness — new engine prototype
+=================================================
+This repository is an independent C++20 engine experiment intended to evolve toward an Android port. SDL3 is used as a low-level multimedia library.
 
-Milestone 0 — Engine foundation
-- C++20 and CMake project structure.
-- SDL3 window/renderer initialization and game loop.
-- Deterministic placeholder tile map and rendering.
-- Basic map bounds test and GitHub Actions workflow.
+Implemented
+- C++20/CMake project and SDL3 loop.
+- 64x48 deterministic terrain with grass, water, forest, dirt and rock tiles.
+- Map bounds, tile mutation and walkability checks.
+- Camera navigation with WASD or arrow keys.
+- Zoom controls: +/= and -.
+- Tile edge rendering and automated map tests via CTest.
+
+Controls
+- WASD / Arrow keys: move camera.
+- + / =: zoom in.
+- -: zoom out.
+- Escape: quit.
 
 Planned milestones
 1. Android NDK/Gradle packaging and touch input.
-2. Game map formats and local asset loading.
-3. Camera, sprites, animation and UI.
-4. Units, selection, orders, resources and buildings.
+2. Camera touch gestures, sprites and asset loading.
+3. Units, selection, orders, resources and buildings.
+4. Game data format support.
 5. LAN networking and simulation synchronization.
 6. Compatibility, performance and APK releases.
 
 Game data
-The code does not extract or package commercial data. Use assets from a copy you own, in accordance with applicable terms. The DOSBox archive in this repository should be checked for redistribution rights before public distribution.
+This project does not extract or package commercial game data. Use assets from a copy you own and comply with applicable terms. Check any archive in this repository for redistribution rights before public distribution.
 
-Desktop build (C++20, CMake 3.20+, SDL3):
+Desktop build (C++20, CMake 3.20+):
 cmake -S . -B build
 cmake --build build
+ctest --test-dir build --output-on-failure
 
-This initial prototype displays placeholder terrain only; it is not yet playable and does not load original game data.
-
-Project and third-party licenses will be documented as they are established. SDL3 is an external dependency.
+This is still a terrain-engine prototype, not a playable Warcraft II implementation or Android APK.
+Third-party licenses will be documented; SDL3 is an external dependency.
