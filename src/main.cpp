@@ -5,66 +5,49 @@
 
 #if defined(__ANDROID__)
 #include <jni.h>
-
-namespace {
-JavaVM* diagnosticVm = nullptr;
-jclass diagnosticClass = nullptr;
-jmethodID diagnosticMethod = nullptr;
-}
-
-extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
-    JNIEnv* env = nullptr;
-    if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
-        return JNI_ERR;
-    }
-
-    jclass localClass = env->FindClass("org/warcraft2/prototype/CrashDiagnostics");
-    if (localClass == nullptr) {
-        if (env->ExceptionCheck()) env->ExceptionClear();
-        return JNI_ERR;
-    }
-
-    jmethodID method = env->GetStaticMethodID(
-        localClass, "logNative", "(Ljava/lang/String;)V");
-    if (method == nullptr) {
-        env->DeleteLocalRef(localClass);
-        if (env->ExceptionCheck()) env->ExceptionClear();
-        return JNI_ERR;
-    }
-
-    diagnosticClass = static_cast<jclass>(env->NewGlobalRef(localClass));
-    env->DeleteLocalRef(localClass);
-    if (diagnosticClass == nullptr) return JNI_ERR;
-
-    diagnosticVm = vm;
-    diagnosticMethod = method;
-    return JNI_VERSION_1_6;
-}
+#include <SDL3/SDL_system.h>
 #endif
 
 void wc2Diagnostic(const char* message) {
 #if defined(__ANDROID__)
-    if (diagnosticVm == nullptr || diagnosticClass == nullptr || diagnosticMethod == nullptr) {
+    // Use the live SDL Activity instead of JNI_OnLoad/class-loader caching.
+    // SDL owns the current Activity and exposes it after WarcraftSDLActivity starts.
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    if (env == nullptr || activity == nullptr) {
+        SDL_Log("[Warcraft2] Native diagnostic bridge unavailable: env/activity is null. %s",
+            message != nullptr ? message : "(null)");
         return;
     }
 
-    JNIEnv* env = nullptr;
-    bool attachedHere = false;
-    jint status = diagnosticVm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6);
-    if (status == JNI_EDETACHED) {
-        if (diagnosticVm->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
-        attachedHere = true;
-    } else if (status != JNI_OK) {
-        return;
+    jclass activityClass = env->GetObjectClass(activity);
+    jmethodID logMethod = activityClass == nullptr
+        ? nullptr
+        : env->GetMethodID(activityClass, "logNativeFromSDL", "(Ljava/lang/String;)V");
+
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
     }
 
-    jstring text = env->NewStringUTF(message != nullptr ? message : "(null)");
-    if (text != nullptr) {
-        env->CallStaticVoidMethod(diagnosticClass, diagnosticMethod, text);
-        env->DeleteLocalRef(text);
+    if (logMethod != nullptr) {
+        jstring javaMessage = env->NewStringUTF(message != nullptr ? message : "(null)");
+        if (javaMessage != nullptr) {
+            env->CallVoidMethod(activity, logMethod, javaMessage);
+            if (env->ExceptionCheck()) {
+                env->ExceptionClear();
+                SDL_Log("[Warcraft2] Java diagnostic callback failed.");
+            }
+            env->DeleteLocalRef(javaMessage);
+        }
+    } else {
+        SDL_Log("[Warcraft2] Native diagnostic callback method was not found. %s",
+            message != nullptr ? message : "(null)");
     }
-    if (env->ExceptionCheck()) env->ExceptionClear();
-    if (attachedHere) diagnosticVm->DetachCurrentThread();
+
+    if (activityClass != nullptr) {
+        env->DeleteLocalRef(activityClass);
+    }
+    env->DeleteLocalRef(activity);
 #else
     SDL_Log("[Warcraft2] %s", message != nullptr ? message : "(null)");
 #endif

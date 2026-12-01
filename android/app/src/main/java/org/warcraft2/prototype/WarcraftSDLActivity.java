@@ -59,6 +59,15 @@ public final class WarcraftSDLActivity extends SDLActivity {
         }
     }
 
+    /**
+     * Called from the SDL native thread to persist C++ startup diagnostics.
+     * CrashDiagnostics performs synchronized file writes, so no UI-thread hop
+     * is required here.
+     */
+    public void logNativeFromSDL(String message) {
+        CrashDiagnostics.log("NATIVE: " + (message == null ? "(null)" : message));
+    }
+
     @Override
     protected void onResume() {
         CrashDiagnostics.log("SDL activity onResume.");
