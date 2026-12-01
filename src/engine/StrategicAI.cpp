@@ -18,7 +18,7 @@ void StrategicAI::bootstrap(Map&m,UnitSystem&u,Economy&e,BuildingSystem&b){
  baseX_=std::clamp(anchor->x+3,1,m.width()-2);baseY_=std::clamp(anchor->y,1,m.height()-2);
  if(roleCount(u,1,UnitRole::Worker)==0){Unit w{};w.id=1;for(const auto&v:u.units())w.id=std::max(w.id,v.id+1);w.team=1;w.role=UnitRole::Worker;w.hp=w.maxHp=60;w.attack=4;w.x=w.targetX=anchor->x;w.y=w.targetY=anchor->y+1;if(m.isWalkable(w.x,w.y))u.mutableUnits().push_back(w);}
  if(buildingCount(b,1,BuildingType::TownHall)==0){
-  for(int radius=0;radius<6;++radius){bool done=false;for(int dx=-radius;dx<=radius&&!done;++dx)for(int dy=-radius;dy<=radius&&!done;++dy){int x=baseX_+dx,y=baseY_+dy;if(x<0||y<0||x>=m.width()||y>=m.height()||!m.isWalkable(x,y)||b.occupied(x,y))continue;if(b.place(x,y,BuildingType::TownHall,m,e)){b.mutableBuildings().back().team=1;baseX_=x;baseY_=y;done=true;}}if(done)break;}
+  for(int radius=0;radius<6;++radius){bool done=false;for(int dx=-radius;dx<=radius&&!done;++dx)for(int dy=-radius;dy<=radius&&!done;++dy){int x=baseX_+dx,y=baseY_+dy;if(x<0||y<0||x>=m.width()||y>=m.height()||!m.isWalkable(x,y)||b.occupied(x,y))continue;if(b.place(x,y,BuildingType::TownHall,m,e)){b.mutableBuildings().back().team=1;baseX_=x;baseY_=y;b.assignBuilder(b.buildings().back().id,u.mutableUnits(),m);done=true;}}if(done)break;}
  }
  initialized_=true;
 }
