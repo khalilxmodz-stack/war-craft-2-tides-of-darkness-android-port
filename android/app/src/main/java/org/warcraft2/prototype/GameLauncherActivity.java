@@ -44,7 +44,9 @@ public final class GameLauncherActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        if (hasUsableAssets()) {
+        boolean folderWasSelected = getSharedPreferences("warcraft2_setup", MODE_PRIVATE)
+            .getBoolean("folder_selected", false);
+        if (folderWasSelected && hasUsableAssets()) {
             launchGame();
             return;
         }
@@ -217,6 +219,11 @@ public final class GameLauncherActivity extends Activity {
                     }
 
                     deleteRecursively(backup);
+                    getSharedPreferences("warcraft2_setup", MODE_PRIVATE)
+                        .edit()
+                        .putBoolean("folder_selected", true)
+                        .apply();
+
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
