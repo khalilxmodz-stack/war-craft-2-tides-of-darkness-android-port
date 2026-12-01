@@ -1,5 +1,17 @@
 #include "engine/Game.h"
 #include "engine/Diagnostics.h"
+
+// SDLActivity resolves the exact exported symbol "SDL_main" from libmain.so.
+// Force SDL's Android entry-point declarations even if the app target does not
+// inherit SDL_PLATFORM_ANDROID from SDL's generated platform configuration.
+#if defined(__ANDROID__)
+#ifndef SDL_MAIN_NEEDED
+#define SDL_MAIN_NEEDED
+#endif
+#ifndef SDL_MAIN_EXPORTED
+#define SDL_MAIN_EXPORTED
+#endif
+#endif
 #include <SDL3/SDL_main.h>
 #include <string>
 #include <cstdio>
@@ -95,8 +107,10 @@ void wc2Diagnostic(const char* message) {
 #endif
 }
 
-int main() {
-    wc2Diagnostic("C++ main entered.");
+int main(int argc, char* argv[]) {
+    (void)argc;
+    (void)argv;
+    wc2Diagnostic("Exported SDL_main entered from Android SDLActivity.");
     wc2::Game game;
 
     wc2Diagnostic("Calling Game::initialize().");
