@@ -13,6 +13,8 @@ public:
  bool orderMove(int x,int y,const Map& map);
  void update(const Map& map);
 private:
+ bool occupied(int x,int y,int ignoreId=-1) const;
+ bool findPath(const Unit& unit,int tx,int ty,const Map& map,std::vector<std::pair<int,int>>& path) const;
  std::vector<Unit> units_;
 };
 }
