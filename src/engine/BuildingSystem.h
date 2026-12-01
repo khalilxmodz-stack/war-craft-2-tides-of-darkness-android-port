@@ -5,7 +5,7 @@
 #include <vector>
 namespace wc2 {
 enum class BuildingType { TownHall, Barracks, Farm };
-struct Building { int id,x,y; BuildingType type; int hp,maxHp; int constructionProgress{100}; int queueCount{}; int productionProgress{}; };
+struct Building { int id,x,y; BuildingType type; int hp,maxHp; int constructionProgress{100}; int queueCount{}; int productionProgress{}; int team{0}; };
 class BuildingSystem {
 public:
  bool place(int x,int y,BuildingType type,Map&m,Economy&e);
