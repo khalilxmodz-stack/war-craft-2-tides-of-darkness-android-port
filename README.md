@@ -7,7 +7,7 @@ An open-source, experimental native C++ port project focused on bringing RTS gam
 - Unit selection and movement orders with grid pathfinding.
 - Worker resource gathering (wood and gold) with economy integration.
 - Distinct combat classes: melee Soldiers, long-range Archers, heavy Siege engines with bonus structure damage, and Scouts with extended reconnaissance vision.
-- Typed Barracks production queues with class-specific costs, health, attack, range, and technology-gated Siege production; Town Halls continue to train Workers.
+- Typed Barracks production queues with class-specific costs, health, attack, range, technology-gated Siege production, an eight-entry queue cap, per-role training times, queue cancellation with a 50% resource refund, and visible progress queries; Town Halls continue to train Workers.
 - Specialist squad participation in strategic staging, target selection, defensive response, and multi-axis structure assaults.
 - Persistent attack orders: soldiers pursue assigned enemies, re-route when their position changes or movement is obstructed, and stop when the target is defeated.
 - Basic idle soldier threat acquisition on both factions, with enemy soldiers automatically engaging nearby opposing units.
@@ -23,7 +23,7 @@ An open-source, experimental native C++ port project focused on bringing RTS gam
 - Town Hall worker production queue (75 gold per worker).
 - Barracks specialist queues: Soldier (100 gold / 50 wood), Archer (125 gold / 75 wood), Scout (90 gold / 35 wood), Siege (220 gold / 180 wood; requires a completed Tech Center).
 - The mobile bottom action bar adds dedicated Archer, Siege and Scout training slots after the existing research action; unit colors distinguish the three specialist classes.
-- Building placement costs, construction progress, and worker assignment.
+- Building placement costs, multi-worker construction speed, worker assignment cleanup, and destroyed-building tile release.
 - CMake build and automated unit tests.
 
 ## Build (desktop CI)
@@ -41,9 +41,9 @@ CI configures, builds, and runs project tests. The repository remains an evolvin
 ## Current limitations / roadmap
 - Strategic AI is an initial playable layer, not feature-complete: commander plans use deterministic heuristic scoring and phase timers; advanced terrain-cost path planning, coordinated multi-axis manoeuvres against moving formations, and deeper opponent behavior modelling remain future work.  resource depletion is tile-based, and building choices/army composition are fixed heuristics rather than a technology-aware planner. Each faction now has an independent resource stockpile.
 - Remaining AI work includes deeper multi-axis manoeuvres against mobile targets, squad-specific formations and target doctrine, advanced projectile impact effects (splash damage, elevation and destructible cover), more nuanced unit-vs-unit body blocking, and a full player-facing fog-of-war rendering layer. Current tactical recovery is a lightweight prototype rule, not a full medical/healing system.
-- Building production queues are basic and do not yet provide queue UI, cancellation, or per-unit production progress.
+- Production queue UI and player-facing queue controls are still missing; the engine now supports bounded queues, cancellation/refunds, per-role training durations, and progress queries.
 - Physical projectile simulation for ranged units, Siege engines and Guard Towers, with visible in-flight shots, travel time, target validation, and terrain collision.
-- Siege-engine explosive impact radius (expanded to 2.25 tiles for mobile siege shells and 2.0 tiles for structure bombardment) with distance-falloff damage against nearby enemy units; allied units are excluded from splash damage. Damage falloff is tuned to preserve meaningful damage at the edge of the blast. Siege bombardment can also damage nearby enemy structures, allowing walls and other buildings to be destroyed and cleared from map occupancy.
+- Siege-engine explosive impact radius (2.25 tiles for mobile siege shells and 2.0 tiles for structure bombardment) with shared distance-falloff damage against enemy units and structures; allies are excluded. Structure targets receive their direct hit once, while nearby enemy buildings receive only the blast contribution. Destroyed structures release their occupied map tiles.
 - Line-of-fire checks prevent shots passing through forests, rock, water, walls and occupied building tiles; blocked lanes force units to reposition before firing. Siege shots have a slower, heavier travel profile.
 - Swept projectile-vs-unit collision resolves impacts along each frame's movement segment, including units that move into a shot lane after launch; allied units physically intercept shots without taking friendly-fire damage.
 - Siege bombardment now also checks moving-unit interception along the flight segment, so a unit can absorb a shell before it reaches the structure; terrain/building blockers still cancel obstructed shells.
