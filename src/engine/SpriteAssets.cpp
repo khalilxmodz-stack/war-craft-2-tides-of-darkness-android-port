@@ -31,7 +31,7 @@ bool SpriteAssets::load(SDL_Renderer*renderer,const std::string&root){
  static constexpr std::array<const char*,10>unitKeys{{"worker_human","worker_orc","soldier_human","soldier_orc","archer_human","archer_orc","siege_human","siege_orc","scout_human","scout_orc"}};
  static constexpr std::array<const char*,11>buildingKeys{{"farm_human","farm_orc","barracks_human","barracks_orc","guardtower_human","guardtower_orc","townhall_human","townhall_orc","techcenter_human","techcenter_orc","wall"}};
  static constexpr std::array<const char*,6>terrainKeys{{"grass","water","forest","dirt","rock","gold"}};
- auto loadSet=[&](const char*key){std::vector<Frame>frames;for(int i=0;i<8;++i){char suffix[16]{};std::snprintf(suffix,sizeof(suffix),"_%02d.w2sp",i);Frame f{};if(!loadFrame(renderer,root+"/sprites/"+key+suffix,f))break;frames.push_back(f);}if(!frames.empty())sprites_.emplace(key,std::move(frames));};
+ auto loadSet=[&](const char*key){std::vector<Frame>frames;for(int i=0;i<512;++i){char suffix[16]{};std::snprintf(suffix,sizeof(suffix),"_%02d.w2sp",i);Frame f{};if(!loadFrame(renderer,root+"/sprites/"+key+suffix,f))break;frames.push_back(f);}if(!frames.empty())sprites_.emplace(key,std::move(frames));};
  for(const char*key:unitKeys)loadSet(key);for(const char*key:buildingKeys)loadSet(key);
  for(const char*key:terrainKeys){Frame f{};if(loadFrame(renderer,root+"/tiles/terrain_"+key+".w2sp",f)){terrain_.emplace(key,f.texture);f.texture=nullptr;}}
  SDL_Log("Warcraft II graphics: %u sprite groups, %u terrain textures",static_cast<unsigned>(sprites_.size()),static_cast<unsigned>(terrain_.size()));

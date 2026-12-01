@@ -20,7 +20,31 @@ jobs:
         run: python3 tools/inspect_dosbox_archive.py DOSBOX_WAR2.ZIP
 
       - name: Test asset conversion tools
-        run: python3 -m unittest discover -s tests -p "test_asset_pipeline.py" -v
+        run: |
+          python3 -m unittest discover -s tests -p "test_asset_pipeline.py" -v
+          python3 -m unittest discover -s tests -p "test_complete_asset_conversion.py" -v
+
+      - name: Install media converter
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Convert complete DOS asset set
+        run: |
+          set -euo pipefail
+          python3 tools/convert_all_assets.py DOSBOX_WAR2.ZIP build/warcraft2
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          summary = json.loads(Path("build/warcraft2/asset_manifest.json").read_text())["summary"]
+          assert summary["sprite_groups"] >= 70, summary
+          assert summary["sprite_frames"] >= 1000, summary
+          assert summary["terrain_tiles"] >= 300, summary
+          assert summary["wav_files"] >= 150, summary
+          assert summary["videos"] >= 2, summary
+          print("Complete asset conversion verified:", summary)
+          PY
+          (cd build && zip -qr warcraft2-complete-assets.zip warcraft2)
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -80,6 +104,9 @@ jobs:
           grep -q 'Android/media/org.warcraft2.prototype/Warcraft2' src/engine/Game.cpp
           grep -q 'ndkVersion.*27.2.12479018' android/app/build.gradle
           grep -q 'abiFilters.*arm64-v8a.*armeabi-v7a' android/app/build.gradle
+          grep -q 'boolean isAudio' android/app/src/main/java/org/warcraft2/prototype/GameLauncherActivity.java
+          grep -q 'stats.wavFiles' android/app/src/main/java/org/warcraft2/prototype/GameLauncherActivity.java
+          grep -q 'for(int i=0;i<512;++i)' src/engine/SpriteAssets.cpp
 
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace -p android :app:assembleDebug
@@ -98,6 +125,14 @@ jobs:
           grep -Fxq 'lib/arm64-v8a/libSDL3.so' apk-files.txt
           echo "APK verified: $APK"
           ls -lh "$APK"
+
+      - name: Upload complete converted assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: warcraft2-complete-assets
+          path: build/warcraft2-complete-assets.zip
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

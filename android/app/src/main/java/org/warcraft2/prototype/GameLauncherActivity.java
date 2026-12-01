@@ -90,7 +90,7 @@ public final class GameLauncherActivity extends Activity {
             : "Select the Warcraft II folder that contains these two folders:\n\n" +
               "sprites/\n" +
               "tiles/\n\n" +
-              "The game will copy its W2SP graphics and remember them on this device."
+              "The game will copy W2SP graphics and WAV audio, then remember this setup on your device."
         );
         explanation.setTextColor(Color.rgb(220, 226, 235));
         explanation.setTextSize(16);
@@ -291,7 +291,7 @@ public final class GameLauncherActivity extends Activity {
                         .edit()
                         .putBoolean("folder_selected", true)
                         .apply();
-                    CrashDiagnostics.log("Asset import completed. W2SP files copied: " + stats.w2spFiles);
+                    CrashDiagnostics.log("Asset import completed. W2SP files copied: " + stats.w2spFiles + ", WAV files copied: " + stats.wavFiles);
 
                     runOnUiThread(new Runnable() {
                         @Override
@@ -397,8 +397,9 @@ public final class GameLauncherActivity extends Activity {
 
                 String lowerName = displayName.toLowerCase(Locale.ROOT);
                 boolean isW2sp = lowerName.endsWith(".w2sp");
+                boolean isAudio = lowerName.endsWith(".wav");
                 boolean isManifest = "asset_manifest.json".equals(lowerName);
-                if (!isW2sp && !isManifest) {
+                if (!isW2sp && !isAudio && !isManifest) {
                     continue;
                 }
 
@@ -425,6 +426,8 @@ public final class GameLauncherActivity extends Activity {
 
                 if (isW2sp) {
                     stats.w2spFiles++;
+                } else if (isAudio) {
+                    stats.wavFiles++;
                 }
             }
         } catch (SecurityException exception) {
@@ -535,5 +538,6 @@ public final class GameLauncherActivity extends Activity {
 
     private static final class ImportStats {
         int w2spFiles;
+        int wavFiles;
     }
 }

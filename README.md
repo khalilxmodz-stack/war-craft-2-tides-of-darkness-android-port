@@ -92,6 +92,18 @@ Copy the contents of the converted `warcraft2` output folder (not the original W
 
 The Android media directory is created automatically. No broad storage permission is requested.
 
+## Complete DOS asset conversion
+
+The workflow scans every entry in MAINDAT.WAR and REZDAT.WAR and converts each decodable GRP group into W2SP frames. It exports every decoded 32x32 terrain mega-tile, extracts RIFF/WAVE sound effects and mission speech from SFXDAT.SUD and SNDDAT.WAR, and extracts Smacker video/audio from MAINDAT.WAR and MUDDAT.CUD. W2SP is an image format; audio is stored as standard WAV and cutscenes are transcoded to MP4. CI publishes a separate `warcraft2-complete-assets` artifact containing the ready-to-import `warcraft2/` folder and `asset_manifest.json`.
+
+Local conversion (ffmpeg is needed for cutscene transcoding):
+
+```bash
+python3 tools/convert_all_assets.py DOSBOX_WAR2.ZIP build/warcraft2
+```
+
+Select the extracted `warcraft2/` folder in the Android setup screen. The importer copies all W2SP and WAV files and preserves the `sprites/`, `tiles/`, and `audio/` folders. The manifest records decoded groups, frame counts, audio metadata, video conversions, and GRP-like entries that could not be decoded.
+
 ## Build (desktop CI)
 ```bash
 cmake -S . -B build -G Ninja
