@@ -69,6 +69,10 @@ jobs:
           grep -q 'Android/media/org.warcraft2.prototype/warcraft2_diagnostics.txt' src/main.cpp
           grep -q 'logNativeFromSDL' src/main.cpp
           grep -q 'logNativeFromSDL' android/app/src/main/java/org/warcraft2/prototype/WarcraftSDLActivity.java
+          grep -q 'android/log.h' src/main.cpp
+          grep -q '__android_log_print' src/main.cpp
+          grep -q 'SDL native dispatch configuration' android/app/src/main/java/org/warcraft2/prototype/WarcraftSDLActivity.java
+          grep -q 'SDL3::SDL3 log' CMakeLists.txt
           ! grep -q 'JNI_OnLoad' src/main.cpp
           grep -q 'Android/media/org.warcraft2.prototype/Warcraft2' src/engine/Game.cpp
           grep -q 'ndkVersion.*27.2.12479018' android/app/build.gradle
