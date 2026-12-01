@@ -1,5 +1,6 @@
 #include "engine/Map.h"
 #include "engine/UnitSystem.h"
+#include "engine/ProjectileGeometry.h"
 #include <cassert>
 int main(){
  wc2::Map m(24,24);for(int y=0;y<24;++y)for(int x=0;x<24;++x)m.set(x,y,wc2::TileType::Grass);
@@ -40,7 +41,7 @@ int main(){
  assert(rangedActors[3].hp<rangedTargetHp);
  // Physical projectiles travel over multiple frames and terrain blocks line of fire.
  wc2::Map shotMap(16,12);for(int y=0;y<12;++y)for(int x=0;x<16;++x)shotMap.set(x,y,wc2::TileType::Grass);
- assert(!wc2::hasProjectileLineOfSight(shotMap,2,4,8,4)==false);
+ assert(wc2::hasProjectileLineOfSight(shotMap,2,4,8,4));
  shotMap.set(5,4,wc2::TileType::Forest);assert(!wc2::hasProjectileLineOfSight(shotMap,2,4,8,4));
  shotMap.set(5,4,wc2::TileType::Rock);assert(!wc2::hasProjectileLineOfSight(shotMap,2,4,8,4));
  shotMap.set(5,4,wc2::TileType::Grass);assert(wc2::hasProjectileLineOfSight(shotMap,2,4,8,4));
