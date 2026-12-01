@@ -1,9 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
- <uses-feature android:glEsVersion="0x00020000" android:required="true" />
- <application android:label="Warcraft II" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:hasCode="true" android:allowBackup="false" android:supportsRtl="true">
-  <activity android:name="org.libsdl.app.SDLActivity" android:label="Warcraft II" android:screenOrientation="landscape" android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|uiMode|keyboard|navigation" android:exported="true">
-   <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
-  </activity>
- </application>
+    <uses-feature android:glEsVersion="0x00020000" android:required="true" />
+    <application
+        android:label="Warcraft II"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:hasCode="true"
+        android:allowBackup="false"
+        android:supportsRtl="true">
+
+        <activity
+            android:name="org.warcraft2.prototype.GameLauncherActivity"
+            android:label="Warcraft II"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="org.libsdl.app.SDLActivity"
+            android:label="Warcraft II"
+            android:screenOrientation="landscape"
+            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|uiMode|keyboard|navigation"
+            android:exported="false" />
+    </application>
 </manifest>
